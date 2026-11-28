@@ -1,0 +1,29 @@
+# Serves the Numen web demo (web/dist) in the Docker image's server stage.
+#
+# Browsers only let a page use the microphone over HTTPS or on localhost. By
+# default this listens on plain HTTP, port 80, which is enough for localhost or
+# behind a reverse proxy that provides HTTPS. Set SITE_ADDRESS to a domain name
+# that points at this server (for example numen.example.com) and Caddy gets and
+# renews a certificate for it automatically, which needs ports 80 and 443.
+
+{$SITE_ADDRESS::80} {
+	root * /srv
+
+	# compress.sh writes .br and .gz copies of the large files: about 38 MB
+	# (Brotli) or 43 MB (gzip) instead of 78 MB.
+	file_server {
+		precompressed br gzip
+	}
+
+	header {
+		# Revalidate on each visit, so a return visit costs a few requests that
+		# answer 304 Not Modified, and an update is picked up straight away.
+		Cache-Control "no-cache"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "microphone=(self)"
+	}
+	header /*.tar Content-Type "application/x-tar"
+
+	log
+}

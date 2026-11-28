@@ -73,6 +73,53 @@ browser. Numen prints a warning for them, and the page shows a note instead.
 Among the default phrases, these are mostly the transcription commands in
 `voice.phrases`, which format text with shell scripts.
 
+## Hosting
+
+The `server` stage of `Dockerfile` builds everything and serves it with
+[Caddy](https://caddyserver.com). From the top of the repository:
+
+```bash
+docker build -f web/Dockerfile -t numen-web .
+```
+
+```bash
+docker run --rm -p 8080:80 numen-web
+```
+
+Then open http://localhost:8080. `./docker.sh serve` does both. It also
+passes `git describe` as the version Numen reports, since `.git` isn't in the
+Docker build.
+
+Browsers only let a page use the microphone over HTTPS or on `localhost`, so
+for anything else you need HTTPS:
+
+- **Caddy does it.** Point a domain name at the server, open ports 80 and 443,
+  and set `SITE_ADDRESS`. Caddy gets and renews a certificate automatically,
+  and keeps it in `/data`:
+
+  ```bash
+  docker run -d --restart unless-stopped -p 80:80 -p 443:443 -p 443:443/udp \
+    -e SITE_ADDRESS=numen.example.com -v numen-caddy:/data numen-web
+  ```
+
+- **Behind your own reverse proxy** that handles HTTPS, run the image as in
+  the first example and proxy to port 80.
+
+Serving details, in `server/Caddyfile`:
+
+- **Compression.** `compress.sh` writes Brotli and gzip copies of the large
+  files when the image is built. Caddy sends those copies, so a first visit
+  downloads about 38 MB with Brotli instead of 78 MB. Browsers only ask for
+  Brotli over HTTPS, so plain HTTP gets gzip (43 MB).
+- **Caching.** Every response says `Cache-Control: no-cache`, so browsers keep
+  their copies but check with the server each time. Return visits then cost a
+  few requests answered with 304 Not Modified, and a new version is picked up
+  straight away.
+
+The slow stages are cached separately. `vosk` rebuilds only when `vosk-wasm/`
+changes, and `model` downloads and compresses the model only once. A change to
+Numen or the page rebuilds just the `app` and `server` stages.
+
 ## Building
 
 ### With Docker
@@ -83,11 +130,11 @@ If you have Docker, you don't need anything else:
 ./docker.sh
 ```
 
-`docker.sh` builds an image from `Dockerfile` (Go, Emscripten, the C/C++ build
-tools, and Playwright with Chromium), then runs `build.sh` in it as you, with
-the repository mounted. Use `./docker.sh test` to run the tests and
-`./docker.sh shell` for a shell in the same environment. The first build of the
-image downloads a few GB.
+`docker.sh` builds the `dev` stage of `Dockerfile` (Go, Emscripten, the C/C++
+build tools, and Playwright with Chromium). It then runs `build.sh` in it as you,
+with the repository mounted, so the results land in `dist/`. Use
+`./docker.sh test` to run the tests and `./docker.sh shell` for a shell in the
+same environment. The first build of the image downloads a few GB.
 
 ### Without Docker
 
@@ -100,9 +147,8 @@ curl and unzip. `vosk-wasm/build.sh` installs Emscripten itself (pinned to
 ```
 
 This builds `vosk.wasm` the first time (several minutes, in `vosk-wasm/work`),
-then Numen, downloads and checks the model, and puts everything in `dist/`. To
-try it, serve `dist` over HTTP, since browsers only allow microphone access on
-`localhost` or HTTPS:
+then Numen, downloads and checks the model (`fetch-model.sh`), and puts
+everything in `dist/`. To try it, serve `dist` over HTTP:
 
 ```bash
 python3 -m http.server -d dist
@@ -123,6 +169,12 @@ Then open http://localhost:8000.
    for example that "troy cap" gives `key ctrl+x:c`.
 3. Opens the page in headless Chromium, with `test/speech.wav` standing in for
    the microphone. It clicks "Start listening" and checks what the page shows.
+   To run this against a running server, such as the Docker image, set
+   `BASE_URL`:
+
+   ```bash
+   BASE_URL=http://localhost:8080/ node test/test-browser.js
+   ```
 
 The tests need Node, and the browser test needs Playwright with Chromium.
 
@@ -137,7 +189,11 @@ The tests need Node, and the browser test needs Playwright with Chromium.
 | `vosk-wasm/kaldi.mk` | Kaldi build configuration for Emscripten (instead of Kaldi's `configure`) |
 | `vosk-wasm/patches/` | Small source patches for WebAssembly (see below) |
 | `test/` | Test runners and the test recording |
-| `Dockerfile`, `docker.sh` | The build environment |
+| `fetch-model.sh` | Downloads and checks the model |
+| `compress.sh` | Writes Brotli and gzip copies of `dist/` for the web server |
+| `Dockerfile`, `docker.sh` | The build environment and the server image |
+| `server/Caddyfile` | The web server's configuration |
+| `../.dockerignore` | Keeps build output and `.git` out of the Docker build |
 
 ## Patches to Vosk's dependencies
 
@@ -159,8 +215,6 @@ invalid arguments.
 
 ## What's left
 
-- Hosting: serve the model compressed (about 40 MB instead of 71 MB) and cache
-  it, so return visits don't download it again.
 - Port the shell scripts that the transcription phrases use (`scripts/tweak`,
   `scripts/transcripts`), so commands like "scribe" show formatted text.
 - Try it with real voices and microphones in Chrome, Firefox and Safari.

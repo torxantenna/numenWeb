@@ -18,15 +18,18 @@ importScripts("vosk.js", "wasm_exec.js", "numen-fs.js", "numen-web.js");
 
 const FILES = ["vosk.wasm", "numen.wasm", "model.tar", "phrases.tar"];
 
-// Fetches the files, reporting the combined progress.
+// Fetches the files, reporting the combined progress. files.json has their
+// sizes, since Content-Length is the compressed size when the server
+// compresses them, while the reader returns the uncompressed bytes.
 async function fetchAll(urls) {
+	const sizes = await fetch("files.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
 	const responses = await Promise.all(urls.map(async (url) => {
 		const res = await fetch(url);
 		if (!res.ok) throw new Error(`${url}: ${res.status} ${res.statusText}`);
 		return res;
 	}));
-	const sizes = responses.map((r) => Number(r.headers.get("Content-Length")) || 0);
-	const total = sizes.reduce((a, b) => a + b, 0);
+	const total = urls.reduce((sum, url, i) =>
+		sum + (sizes[url] || Number(responses[i].headers.get("Content-Length")) || 0), 0);
 	let loaded = 0;
 	return Promise.all(responses.map(async (res) => {
 		const reader = res.body.getReader();

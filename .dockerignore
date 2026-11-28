@@ -1,0 +1,8 @@
+# Docker builds use the whole repository as the context (see web/Dockerfile);
+# keep build output and caches out of it.
+.git
+web/dist
+web/vosk-wasm/work
+**/node_modules
+numen/tmp
+numen/numen

@@ -5,7 +5,9 @@
 //
 // It clicks "Start listening" and checks that the page shows the phrases and
 // actions numen should produce for test/speech.wav. Needs Playwright with
-// Chromium. Set SCREENSHOT=file.png to save a screenshot at the end.
+// Chromium. Set SCREENSHOT=file.png to save a screenshot at the end, and
+// BASE_URL to test a running server (such as the Docker image) instead of
+// serving DIST.
 
 "use strict";
 
@@ -52,7 +54,8 @@ function serve(dir) {
 }
 
 (async () => {
-	const server = await serve(dist);
+	const server = process.env.BASE_URL ? null : await serve(dist);
+	const base = process.env.BASE_URL || `http://127.0.0.1:${server.address().port}/`;
 	const browser = await chromium.launch({
 		args: [
 			"--use-fake-ui-for-media-stream",
@@ -64,7 +67,7 @@ function serve(dir) {
 	try {
 		const page = await browser.newPage({ viewport: { width: 1100, height: 900 } });
 		page.on("pageerror", (e) => console.error("pageerror:", e));
-		await page.goto(`http://127.0.0.1:${server.address().port}/`);
+		await page.goto(base);
 		await page.click("#start");
 
 		const rows = () => page.$$eval("#feed li", (lis) => lis.map((li) => [
@@ -96,7 +99,7 @@ function serve(dir) {
 		}
 	} finally {
 		await browser.close();
-		server.close();
+		if (server) server.close();
 	}
 })().catch((err) => {
 	console.error(err);
