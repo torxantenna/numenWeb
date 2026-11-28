@@ -45,6 +45,22 @@ can therefore work as it does now.
 
 ## Building
 
+### With Docker
+
+If you have Docker, you don't need anything else:
+
+```bash
+./docker.sh
+```
+
+`docker.sh` builds an image from `Dockerfile` (Go, Emscripten, the C/C++ build
+tools, and Playwright with Chromium), then runs `build.sh` in it as you, with
+the repository mounted. Use `./docker.sh test` to run the tests and
+`./docker.sh shell` for a shell in the same environment. The first build of the
+image downloads a few GB.
+
+### Without Docker
+
 You need Go, Node, git, make, cmake, autoconf, automake, libtool, python3, gcc,
 curl and unzip. `vosk-wasm/build.sh` installs Emscripten itself (pinned to
 7.0.1) unless `emcc` is already on your `PATH`.
