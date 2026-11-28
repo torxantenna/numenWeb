@@ -1,0 +1,26 @@
+diff --git a/Makefile.prebuild b/Makefile.prebuild
+index b7d695a75..6e54dfe21 100644
+--- a/Makefile.prebuild
++++ b/Makefile.prebuild
+@@ -72,7 +72,7 @@ TARGET_FLAGS = -march=rv64imafdcv -mabi=lp64d
+ endif
+ 
+ ifeq ($(TARGET), RISCV64_GENERIC)
+-TARGET_FLAGS = -march=rv64imafdc -mabi=lp64d
++TARGET_FLAGS = 
+ endif
+ 
+ all: getarch_2nd
+diff --git a/Makefile.riscv64 b/Makefile.riscv64
+index 9f6e48b7a..841dfee2d 100644
+--- a/Makefile.riscv64
++++ b/Makefile.riscv64
+@@ -15,6 +15,6 @@ CCOMMON_OPT += -march=rv64imafdcv -mabi=lp64d
+ FCOMMON_OPT += -march=rv64imafdcv -mabi=lp64d
+ endif
+ ifeq ($(CORE), RISCV64_GENERIC)
+-CCOMMON_OPT += -march=rv64imafdc -mabi=lp64d
+-FCOMMON_OPT += -march=rv64imafdc -mabi=lp64d
++CCOMMON_OPT += 
++FCOMMON_OPT += 
+ endif

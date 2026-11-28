@@ -1,0 +1,27 @@
+diff --git a/src/ivector/ivector-extractor.cc b/src/ivector/ivector-extractor.cc
+index c3a122281..4e4211a22 100644
+--- a/src/ivector/ivector-extractor.cc
++++ b/src/ivector/ivector-extractor.cc
+@@ -193,6 +193,14 @@ void IvectorExtractor::ComputeDerivedVars() {
+   // Note, we could have used RunMultiThreaded for this and similar tasks we
+   // have here, but we found that we don't get as complete CPU utilization as we
+   // could because some tasks finish before others.
++#ifdef __EMSCRIPTEN__
++  // WebAssembly builds have no threads, so compute the derived variables
++  // sequentially instead of with a TaskSequencer.
++  for (int32 i = 0; i < NumGauss(); i++) {
++    IvectorExtractorComputeDerivedVarsClass task(this, i);
++    task();
++  }
++#else
+   {
+     TaskSequencerConfig sequencer_opts;
+     sequencer_opts.num_threads = g_num_threads;
+@@ -201,6 +209,7 @@ void IvectorExtractor::ComputeDerivedVars() {
+     for (int32 i = 0; i < NumGauss(); i++)
+       sequencer.Run(new IvectorExtractorComputeDerivedVarsClass(this, i));
+   }
++#endif
+   KALDI_LOG << "Done.";
+ }
+ 

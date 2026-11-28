@@ -1,0 +1,3 @@
+dist/
+vosk-wasm/work/
+node_modules/
