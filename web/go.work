@@ -1,0 +1,7 @@
+// Builds numen for the browser: GOWORK=web/go.work GOOS=js GOARCH=wasm, with
+// the browser version of the Vosk binding in place of the cgo one.
+go 1.24
+
+use ../numen
+
+replace github.com/alphacep/vosk-api/go => ./vosk-go

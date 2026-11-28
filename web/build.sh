@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the Numen web proof of concept into ./dist:
+# Builds the Numen web demo into ./dist:
 #
 #   ./build.sh
 #
@@ -16,8 +16,10 @@ if ! [ -e "$DIST/vosk.wasm" ]; then
 	"$HERE/vosk-wasm/build.sh" "$DIST"
 fi
 
-# Numen's Go code, with the browser build of the Vosk binding.
-(cd "$HERE/poc" && GOOS=js GOARCH=wasm go build -trimpath -o "$DIST/numen-poc.wasm" .)
+# numen itself, built with the browser version of the Vosk binding (see go.work).
+VERSION="$(git -C "$HERE/.." describe --long --abbrev=12 --tags --dirty 2>/dev/null || echo web)"
+(cd "$HERE/../numen" && GOWORK="$HERE/go.work" GOOS=js GOARCH=wasm \
+	go build -trimpath -ldflags "-X 'main.Version=$VERSION'" -o "$DIST/numen.wasm" .)
 GOROOT="$(go env GOROOT)"
 if [ -e "$GOROOT/lib/wasm/wasm_exec.js" ]; then
 	cp "$GOROOT/lib/wasm/wasm_exec.js" "$DIST/"
@@ -26,7 +28,7 @@ else # before Go 1.24
 fi
 
 # The model numen uses by default (see numen/get-model.sh), as an uncompressed
-# tar that loader.js unpacks into the Emscripten filesystem.
+# tar that numen-web.js unpacks into the Emscripten filesystem.
 MODEL=vosk-model-small-en-us-0.15
 CHECKSUM=30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498
 if ! [ -e "$DIST/model.tar" ]; then
@@ -39,6 +41,8 @@ if ! [ -e "$DIST/model.tar" ]; then
 	tar -cf "$DIST/model.tar" -C "$tmp/$MODEL" .
 fi
 
-cp "$HERE/poc/index.html" "$HERE/poc/worker.js" "$HERE/poc/loader.js" "$DIST/"
-cp "$HERE/../numen/test/test.wav" "$HERE/../numen/test/test.phrases" "$DIST/"
+# numen's default phrase files, installed at /etc/numen/phrases in the browser.
+tar -cf "$DIST/phrases.tar" -C "$HERE/../numen/phrases" $(cd "$HERE/../numen/phrases" && ls ./*.phrases)
+
+cp "$HERE"/app/* "$DIST/"
 echo "Built $DIST"

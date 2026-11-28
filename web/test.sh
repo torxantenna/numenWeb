@@ -1,22 +1,38 @@
 #!/bin/sh
-# Checks the proof of concept against Numen's own test (numen/test/test.sh):
-# the same recording and phrases must produce the actions "n u m e n", first in
-# Node and then in headless Chromium. Run ./build.sh first.
+# Tests the web build of numen (run ./build.sh first):
+#
+# 1. numen/test's recording and phrases, through --audio, in Node. Same check as
+#    numen/test/test.sh.
+# 2. test/speech.wav through the microphone path (resampler and
+#    /dev/numen/microphone) with the default phrases, in Node.
+# 3. The page in headless Chromium, with test/speech.wav as the microphone.
 set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
 DIST="$HERE/dist"
 
-phrases="$(node "$HERE/poc/run-node.js" "$DIST" 2>/dev/null)"
-expected='nerd
+check() { # check NAME EXPECTED ACTUAL
+	if [ "$3" = "$2" ]; then
+		echo "PASSED TEST ($1)"
+	else
+		printf 'FAILED TEST (%s), got:\n%s\nwant:\n%s\n' "$1" "$3" "$2"
+		exit 1
+	fi
+}
+
+check node "nerd
 urge
 made
 eve
-nerd'
-if [ "$phrases" = "$expected" ]; then
-	echo "PASSED TEST (node)"
-else
-	printf 'FAILED TEST (node), got:\n%s\n' "$phrases"
-	exit 1
-fi
+nerd" "$(node "$HERE/test/run-node.js" "$DIST" 2>/dev/null)"
 
-node "$HERE/poc/test-browser.js" "$DIST"
+# One line per phrase: the dotool commands it produced.
+check microphone "troy:
+cap: key ctrl+x:c
+nerd: key x:n
+urge: key x:u
+made: key x:m
+each: key x:e
+nerd: key x:n
+yes: key x:Return" "$(node "$HERE/test/run-mic-node.js" "$DIST" "$HERE/test/speech.wav" 2>/dev/null)"
+
+node "$HERE/test/test-browser.js" "$DIST"

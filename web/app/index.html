@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Try Numen</title>
+<style>
+	:root {
+		color-scheme: light dark;
+		--fg: #1d1d1f; --muted: #66666c; --bg: #fafafa; --panel: #ffffff;
+		--line: #dcdce0; --accent: #2b59c3; --accent-fg: #ffffff; --warn: #9a5b00;
+		--key-bg: #eef1f8; --key-line: #c9d1e6;
+	}
+	@media (prefers-color-scheme: dark) {
+		:root {
+			--fg: #ececee; --muted: #9c9ca3; --bg: #151517; --panel: #1d1d20;
+			--line: #33333a; --accent: #8fb0ff; --accent-fg: #111216; --warn: #e5a54b;
+			--key-bg: #262b38; --key-line: #3b4458;
+		}
+	}
+	* { box-sizing: border-box; }
+	body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: var(--fg); background: var(--bg); }
+	main { max-width: 64rem; margin: 0 auto; padding: 24px 16px 48px; }
+	h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
+	h2 { font-size: 1.05rem; margin: 0 0 .5rem; }
+	p { margin: 0 0 .75rem; }
+	.lede { color: var(--muted); max-width: 46rem; }
+	a { color: var(--accent); }
+	.layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; margin-top: 20px; }
+	@media (max-width: 760px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+	.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+	.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+	button { font: inherit; padding: .55rem 1.1rem; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-fg); cursor: pointer; }
+	button.secondary { background: transparent; color: var(--accent); }
+	button:disabled { opacity: .5; cursor: default; }
+	#status { color: var(--muted); }
+	progress { width: 100%; height: 6px; margin-top: 12px; accent-color: var(--accent); }
+	#level { width: 100%; height: 4px; background: var(--line); border-radius: 2px; margin-top: 12px; overflow: hidden; }
+	#level > div { height: 100%; width: 0; background: var(--accent); transition: width 80ms linear; }
+	#feed { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column-reverse; gap: 8px; }
+	#feed li { border-top: 1px solid var(--line); padding-top: 8px; }
+	.phrase { font-weight: 600; font-size: 1.1rem; }
+	.actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+	.act { font: .85rem ui-monospace, monospace; background: var(--key-bg); border: 1px solid var(--key-line); border-radius: 5px; padding: 1px 6px; }
+	.note { color: var(--warn); font-size: .9rem; }
+	.empty { color: var(--muted); margin-top: 16px; }
+	details { border-top: 1px solid var(--line); padding: 6px 0; }
+	details:first-of-type { border-top: none; }
+	summary { cursor: pointer; font-weight: 600; text-transform: capitalize; }
+	table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: .9rem; }
+	td { padding: 2px 6px 2px 0; vertical-align: top; }
+	td:first-child { font-weight: 600; white-space: nowrap; }
+	td:last-child { font-family: ui-monospace, monospace; font-size: .8rem; color: var(--muted); word-break: break-word; }
+	#log { white-space: pre-wrap; font: .8rem ui-monospace, monospace; color: var(--muted); max-height: 12rem; overflow: auto; margin: 0; }
+</style>
+</head>
+<body>
+<main>
+	<h1>Try Numen</h1>
+	<p class="lede"><a href="https://git.sr.ht/~geb/numen">Numen</a> is voice control for
+	Linux: you say short phrases and it types, presses keys and moves the mouse. This page
+	runs Numen's own code, the Vosk speech recognizer and its English model entirely in your
+	browser, so your audio never leaves your computer. Instead of pressing keys, it shows you
+	what Numen would do.</p>
+
+	<div class="layout">
+		<section class="panel" aria-labelledby="listen-heading">
+			<h2 id="listen-heading">Listen</h2>
+			<div class="controls">
+				<button id="start">Start listening</button>
+				<button id="stop" class="secondary" hidden>Stop</button>
+				<span id="status" role="status">Downloads about 77 MB the first time.</span>
+			</div>
+			<progress id="progress" hidden></progress>
+			<div id="level" hidden><div></div></div>
+			<p class="empty" id="empty">Phrases Numen recognizes will appear here. Try
+			“<b>nerd urge made each nerd</b>”, pausing briefly afterwards.</p>
+			<ul id="feed"></ul>
+		</section>
+
+		<section class="panel" aria-labelledby="say-heading">
+			<h2 id="say-heading">Things to say</h2>
+			<p class="lede">Numen's default phrases. Say several in a row, then pause.</p>
+			<div id="phrases"></div>
+		</section>
+	</div>
+
+	<details class="panel" style="margin-top: 24px">
+		<summary>Numen's output</summary>
+		<pre id="log"></pre>
+	</details>
+</main>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const worker = new Worker("worker.js");
+let audio = null; // { ctx, stream }
+let listening = false;
+
+function setStatus(text) { $("status").textContent = text; }
+function log(line) {
+	const el = $("log");
+	el.textContent += line + "\n";
+	el.scrollTop = el.scrollHeight;
+}
+
+// Shows dotool commands the way they'd be read: "key ctrl+x:c" -> "key ctrl+c".
+function describe(line) {
+	if (/^(key|type)(delay|hold) /.test(line)) return null;
+	return line.replace(/\bx:/g, "").trim();
+}
+
+// numen writes each phrase to its phrase log after performing it, so a phrase's
+// actions arrive just before it. Actions that no phrase follows promptly are
+// from <complete>, which runs at the end of a sentence.
+let pending = [];
+let lastItem = null;
+let flushTimer = null;
+
+function addActions(li, items) {
+	if (items.length === 0) return;
+	let box = li.querySelector(".actions");
+	if (!box) {
+		box = document.createElement("div");
+		box.className = "actions";
+		li.append(box);
+	}
+	for (const it of items) {
+		const span = document.createElement("span");
+		span.className = it.note ? "note" : "act";
+		span.textContent = it.text;
+		box.append(span);
+	}
+}
+
+function onAction(item) {
+	pending.push(item);
+	clearTimeout(flushTimer);
+	flushTimer = setTimeout(() => {
+		if (lastItem) addActions(lastItem, pending);
+		pending = [];
+	}, 300);
+}
+
+function onPhrase(text) {
+	clearTimeout(flushTimer);
+	$("empty").hidden = true;
+	const li = document.createElement("li");
+	const p = document.createElement("div");
+	p.className = "phrase";
+	p.textContent = text;
+	li.append(p);
+	addActions(li, pending);
+	pending = [];
+	$("feed").append(li);
+	lastItem = li;
+}
+
+worker.onmessage = (e) => {
+	const m = e.data;
+	switch (m.type) {
+	case "progress":
+		$("progress").hidden = false;
+		if (m.total) $("progress").max = m.total;
+		$("progress").value = m.loaded;
+		setStatus(`Downloading… ${(m.loaded / 1e6).toFixed(0)} MB`);
+		if (m.total && m.loaded >= m.total) setStatus("Loading the model…");
+		break;
+	case "listening":
+		listening = true;
+		$("progress").hidden = true;
+		pending = []; // the handler's setup commands
+		// Open the microphone only now, so nothing said while the model was
+		// loading gets lost.
+		startAudio().then(() => {
+			setStatus("Listening. Say a phrase, then pause.");
+			$("stop").hidden = false;
+		}, (err) => {
+			setStatus("Couldn't use the microphone: " + err.message);
+			$("start").hidden = false;
+			$("start").disabled = false;
+		});
+		break;
+	case "phrase":
+		onPhrase(m.text);
+		break;
+	case "action": {
+		const text = describe(m.line);
+		if (text) onAction({ text });
+		break;
+	}
+	case "log":
+		log(m.line);
+		if (/fork\/exec .*not implemented on js/.test(m.line)) {
+			onAction({ note: true, text: "runs a shell command, which isn't possible here" });
+		}
+		break;
+	case "exit":
+		setStatus(`Numen exited (${m.code}). Reload the page to start again.`);
+		stopAudio();
+		break;
+	case "error":
+		log(m.msg);
+		setStatus("Something went wrong; see Numen's output below.");
+		stopAudio();
+		break;
+	}
+};
+
+const AUDIO = { audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false } };
+
+async function startAudio() {
+	const stream = await navigator.mediaDevices.getUserMedia(AUDIO);
+	const ctx = new AudioContext();
+	await ctx.audioWorklet.addModule("mic-worklet.js");
+	const source = ctx.createMediaStreamSource(stream);
+	const node = new AudioWorkletNode(ctx, "numen-mic");
+	const analyser = ctx.createAnalyser();
+	analyser.fftSize = 512;
+	node.port.onmessage = (e) => worker.postMessage({ type: "audio", buf: e.data }, [e.data]);
+	source.connect(node);
+	source.connect(analyser);
+	node.connect(ctx.destination); // silent, but keeps the worklet running
+	audio = { ctx, stream };
+
+	const samples = new Float32Array(analyser.fftSize);
+	const bar = $("level").firstElementChild;
+	$("level").hidden = false;
+	(function meter() {
+		if (!audio) return;
+		analyser.getFloatTimeDomainData(samples);
+		let peak = 0;
+		for (const s of samples) peak = Math.max(peak, Math.abs(s));
+		bar.style.width = Math.min(100, peak * 200) + "%";
+		requestAnimationFrame(meter);
+	})();
+}
+
+function stopAudio() {
+	if (!audio) return;
+	audio.stream.getTracks().forEach((t) => t.stop());
+	audio.ctx.close();
+	audio = null;
+	$("level").hidden = true;
+	$("start").hidden = false;
+	$("start").disabled = false;
+	$("start").textContent = "Start listening";
+	$("stop").hidden = true;
+}
+
+let started = false;
+$("start").onclick = async () => {
+	$("start").disabled = true;
+	if (listening) {
+		$("start").hidden = true;
+		try {
+			await startAudio();
+			setStatus("Listening. Say a phrase, then pause.");
+			$("stop").hidden = false;
+		} catch (err) {
+			setStatus("Couldn't use the microphone: " + err.message);
+			$("start").hidden = false;
+			$("start").disabled = false;
+		}
+		return;
+	}
+	// Ask for the microphone now, while the click lets the browser show its
+	// prompt, but only start listening once numen is ready.
+	try {
+		const stream = await navigator.mediaDevices.getUserMedia(AUDIO);
+		stream.getTracks().forEach((t) => t.stop());
+	} catch (err) {
+		setStatus("Couldn't use the microphone: " + err.message);
+		$("start").disabled = false;
+		return;
+	}
+	$("start").hidden = true;
+	if (!started) {
+		started = true;
+		setStatus("Downloading…");
+		worker.postMessage({ type: "start" });
+	}
+};
+$("stop").onclick = () => {
+	stopAudio();
+	setStatus("Stopped.");
+};
+
+// The phrase reference, read from the same files numen uses.
+function parsePhraseFile(text) {
+	const rows = [];
+	const lines = text.split("\n");
+	for (let i = 0; i < lines.length; i++) {
+		let line = lines[i];
+		if (!line.trim() || line.trim().startsWith("#")) continue;
+		const colon = line.indexOf(":");
+		if (colon < 0) continue;
+		let action = line.slice(colon + 1);
+		while (action.endsWith("\\") && i + 1 < lines.length) action = action.slice(0, -1) + "; " + lines[++i].trim();
+		const words = line.slice(0, colon).split(/\s+/).filter((w) => w && !w.startsWith("@"));
+		if (words.length && !words[0].startsWith("<")) rows.push([words.join(" "), action.trim()]);
+	}
+	return rows;
+}
+
+function untar(buf) {
+	const bytes = new Uint8Array(buf);
+	const files = [];
+	const str = (a, n) => new TextDecoder().decode(bytes.subarray(a, a + n)).replace(/\0.*$/s, "");
+	for (let off = 0; off + 512 <= bytes.length && bytes[off]; ) {
+		const name = str(off, 100).replace(/^\.\//, "");
+		const size = parseInt(str(off + 124, 12).trim() || "0", 8);
+		if (name.endsWith(".phrases")) files.push([name, new TextDecoder().decode(bytes.subarray(off + 512, off + 512 + size))]);
+		off += 512 + Math.ceil(size / 512) * 512;
+	}
+	return files;
+}
+
+fetch("phrases.tar").then((r) => r.arrayBuffer()).then((buf) => {
+	const order = ["character", "control", "mouse", "environment", "voice"];
+	const files = untar(buf).sort((a, b) => order.indexOf(a[0].replace(".phrases", "")) - order.indexOf(b[0].replace(".phrases", "")));
+	for (const [name, text] of files) {
+		const details = document.createElement("details");
+		if (name === "character.phrases") details.open = true;
+		const summary = document.createElement("summary");
+		summary.textContent = name.replace(".phrases", "");
+		const table = document.createElement("table");
+		for (const [phrase, action] of parsePhraseFile(text)) {
+			const tr = table.insertRow();
+			tr.insertCell().textContent = phrase;
+			tr.insertCell().textContent = action;
+		}
+		details.append(summary, table);
+		$("phrases").append(details);
+	}
+});
+</script>
+</body>
+</html>

@@ -288,8 +288,8 @@ func mods(mod string, super, ctrl, alt, shift bool) (bool, bool, bool, bool) {
 }
 
 type UinputHandler struct {
-	dotool                  *exec.Cmd
 	stdin                   io.WriteCloser
+	wait                    func() error
 	load                    func(files []string)
 	super, ctrl, alt, shift bool
 	caps                    bool
@@ -298,16 +298,8 @@ type UinputHandler struct {
 }
 
 func NewUinputHandler(load func(files []string)) *UinputHandler {
-	dotool := exec.Command("dotool")
-	stdin, err := dotool.StdinPipe()
-	if err != nil {
-		fatal(err)
-	}
-	dotool.Stderr = os.Stderr
-	if err := dotool.Start(); err != nil {
-		fatal(err)
-	}
-	uh := &UinputHandler{dotool: dotool, stdin: stdin, load: load}
+	stdin, wait := startProgram("dotool")
+	uh := &UinputHandler{stdin: stdin, wait: wait, load: load}
 	uh.Keydelay(defaultKeyDelay)
 	uh.Keyhold(defaultKeyHold)
 	uh.Typedelay(defaultTypeDelay)
@@ -466,7 +458,7 @@ func (uh *UinputHandler) Close() {
 	if err := uh.stdin.Close(); err != nil {
 		warn(err)
 	}
-	if err := uh.dotool.Wait(); err != nil {
+	if err := uh.wait(); err != nil {
 		warn(err)
 	}
 }
@@ -480,16 +472,8 @@ func NewGadgetHandler(load func(files []string)) *GadgetHandler {
 		fatal(`the gadget handler requires the gadget command:
     https://git.sr.ht/~geb/gadget`)
 	}
-	gadget := exec.Command("gadget")
-	stdin, err := gadget.StdinPipe()
-	if err != nil {
-		fatal(err)
-	}
-	gadget.Stderr = os.Stderr
-	if err := gadget.Start(); err != nil {
-		fatal(err)
-	}
-	gh := &GadgetHandler{&UinputHandler{dotool: gadget, stdin: stdin, load: load}}
+	stdin, wait := startProgram("gadget")
+	gh := &GadgetHandler{&UinputHandler{stdin: stdin, wait: wait, load: load}}
 	gh.Keydelay(defaultKeyDelay)
 	gh.Keyhold(defaultKeyHold)
 	gh.Typedelay(defaultTypeDelay)

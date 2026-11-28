@@ -14,7 +14,6 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"time"
 )
 
@@ -551,7 +550,7 @@ func main() {
 		if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
 			fatal(err)
 		}
-		if err := syscall.Mkfifo(p, 0o600); err != nil {
+		if err := mkfifo(p, 0o600); err != nil {
 			panic(err)
 		}
 		defer os.Remove(p)
@@ -572,7 +571,7 @@ func main() {
 	}
 
 	terminate := make(chan os.Signal, 1)
-	signal.Notify(terminate, os.Interrupt, syscall.SIGHUP, syscall.SIGINT, syscall.SIGTERM)
+	signal.Notify(terminate, terminateSignals...)
 
 	retry := false
 	transcribing := ""
