@@ -7,7 +7,8 @@
 // actions numen should produce for test/speech.wav. Needs Playwright with
 // Chromium. Set SCREENSHOT=file.png to save a screenshot at the end, and
 // BASE_URL to test a running server (such as the Docker image) instead of
-// serving DIST.
+// serving DIST. Requests for the model get the copy in web/cache (see
+// model.js) instead of going to Hugging Face.
 
 "use strict";
 
@@ -15,9 +16,11 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
+const { getModel } = require("./model.js");
 
 const dist = path.resolve(process.argv[2] || "dist");
 const speech = path.resolve(process.argv[3] || path.join(__dirname, "speech.wav"));
+const { MODEL } = require(path.join(dist, "numen-web.js"));
 
 // What test/speech.wav should give, in order: [phrase, actions shown].
 const EXPECTED = [
@@ -54,6 +57,7 @@ function serve(dir) {
 }
 
 (async () => {
+	const model = await getModel(dist);
 	const server = process.env.BASE_URL ? null : await serve(dist);
 	const base = process.env.BASE_URL || `http://127.0.0.1:${server.address().port}/`;
 	const browser = await chromium.launch({
@@ -65,7 +69,13 @@ function serve(dir) {
 		],
 	});
 	try {
-		const page = await browser.newPage({ viewport: { width: 1100, height: 900 } });
+		const context = await browser.newContext({ viewport: { width: 1100, height: 900 } });
+		// With the headers Hugging Face sends, which let other sites read it.
+		await context.route(MODEL.url, (route) => route.fulfill({
+			headers: { "Access-Control-Allow-Origin": "*", "Content-Type": "application/zip" },
+			body: model,
+		}));
+		const page = await context.newPage();
 		page.on("pageerror", (e) => console.error("pageerror:", e));
 		await page.goto(base);
 		await page.click("#start");
@@ -96,6 +106,16 @@ function serve(dir) {
 			process.exitCode = 1;
 		} else {
 			console.log("PASSED TEST (browser)");
+		}
+
+		// The worker keeps the model for the next visit.
+		const cached = await page.evaluate(() =>
+			caches.open("numen-model").then((c) => c.keys()).then((reqs) => reqs.map((r) => r.url)));
+		if (JSON.stringify(cached) !== JSON.stringify([MODEL.url])) {
+			console.error("FAILED TEST (model cache): has " + JSON.stringify(cached));
+			process.exitCode = 1;
+		} else {
+			console.log("PASSED TEST (model cache)");
 		}
 	} finally {
 		await browser.close();

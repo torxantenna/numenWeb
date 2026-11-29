@@ -17,7 +17,7 @@ Page (app/index.html)
     │   └── fs         app/numen-fs.js: Go's file access, backed by ↓
     └── vosk.js/.wasm  Emscripten build of libvosk (Vosk + Kaldi + OpenFST +
                        OpenBLAS + CLAPACK), and its in-memory filesystem:
-          /usr/share/vosk-models/small-en-us  the model
+          /usr/share/vosk-models/small-en-us  the model, from Hugging Face
           /etc/numen/phrases                  numen's default phrase files
           /dev/numen/microphone               audio from the page
           /dev/numen/dotool                   the actions numen performs
@@ -73,6 +73,25 @@ browser. Numen prints a warning for them, and the page shows a note instead.
 Among the default phrases, these are mostly the transcription commands in
 `voice.phrases`, which format text with shell scripts.
 
+### The model
+
+The page downloads the speech model numen uses by default,
+`vosk-model-small-en-us-0.15` (41 MB), from a copy on Hugging Face
+([ambind/vosk-model-small-en-us-0.15](https://huggingface.co/ambind/vosk-model-small-en-us-0.15)),
+not from the site that serves the page. alphacephei.com, which publishes the
+model, doesn't let other sites download it; Hugging Face does (it sends CORS
+headers). This keeps the model out of `dist/`, so the page can be served from
+any static host.
+
+`MODEL` in `app/numen-web.js` has its URL, which is pinned to a commit of that
+copy, and the SHA-256 of alphacephei.com's original zip. The worker refuses a
+download that doesn't match. It then keeps the model in Cache Storage, because
+Hugging Face tells browsers not to cache it, so a return visit doesn't download
+it again. It unpacks the zip itself, with the browser's `DecompressionStream`.
+
+To use another copy, upload the same zip somewhere that sends
+`Access-Control-Allow-Origin` and change the URL; the checksum stays the same.
+
 ## Hosting
 
 The `server` stage of `Dockerfile` builds everything and serves it with
@@ -109,16 +128,17 @@ Serving details, in `server/Caddyfile`:
 
 - **Compression.** `compress.sh` writes Brotli and gzip copies of the large
   files when the image is built. Caddy sends those copies, so a first visit
-  downloads about 38 MB with Brotli instead of 78 MB. Browsers only ask for
-  Brotli over HTTPS, so plain HTTP gets gzip (43 MB).
+  downloads about 1.6 MB with Brotli instead of 7.2 MB, plus the 41 MB model
+  from Hugging Face, which is already compressed. Browsers only ask for Brotli
+  over HTTPS, so plain HTTP gets gzip (2.2 MB).
 - **Caching.** Every response says `Cache-Control: no-cache`, so browsers keep
   their copies but check with the server each time. Return visits then cost a
   few requests answered with 304 Not Modified, and a new version is picked up
   straight away.
 
-The slow stages are cached separately. `vosk` rebuilds only when `vosk-wasm/`
-changes, and `model` downloads and compresses the model only once. A change to
-Numen or the page rebuilds just the `app` and `server` stages.
+The slow `vosk` stage is cached separately, and rebuilds only when `vosk-wasm/`
+changes. A change to Numen or the page rebuilds just the `app` and `server`
+stages.
 
 ## Building
 
@@ -138,8 +158,8 @@ same environment. The first build of the image downloads a few GB.
 
 ### Without Docker
 
-You need Go, Node, git, make, cmake, autoconf, automake, libtool, python3, gcc,
-curl and unzip. `vosk-wasm/build.sh` installs Emscripten itself (pinned to
+You need Go, Node, git, make, cmake, autoconf, automake, libtool, python3 and
+gcc. `vosk-wasm/build.sh` installs Emscripten itself (pinned to
 7.0.1) unless `emcc` is already on your `PATH`.
 
 ```bash
@@ -147,8 +167,7 @@ curl and unzip. `vosk-wasm/build.sh` installs Emscripten itself (pinned to
 ```
 
 This builds `vosk.wasm` the first time (several minutes, in `vosk-wasm/work`),
-then Numen, downloads and checks the model (`fetch-model.sh`), and puts
-everything in `dist/`. To try it, serve `dist` over HTTP:
+then Numen, and puts everything in `dist/`. To try it, serve `dist` over HTTP:
 
 ```bash
 python3 -m http.server -d dist
@@ -176,7 +195,10 @@ Then open http://localhost:8000.
    BASE_URL=http://localhost:8080/ node test/test-browser.js
    ```
 
-The tests need Node, and the browser test needs Playwright with Chromium.
+The tests need Node, and the browser test needs Playwright with Chromium. They
+use the same model as the page: `test/model.js` downloads it the first time,
+checks it and keeps it in `cache/`. The browser test answers the page's request
+for the model with that copy, then checks that the worker cached it.
 
 ## Files
 
@@ -188,8 +210,7 @@ The tests need Node, and the browser test needs Playwright with Chromium.
 | `vosk-wasm/build.sh` | Builds `vosk.js` and `vosk.wasm`, dependencies included, at pinned revisions |
 | `vosk-wasm/kaldi.mk` | Kaldi build configuration for Emscripten (instead of Kaldi's `configure`) |
 | `vosk-wasm/patches/` | Small source patches for WebAssembly (see below) |
-| `test/` | Test runners and the test recording |
-| `fetch-model.sh` | Downloads and checks the model |
+| `test/` | Test runners, the test recording, and `model.js`, which gets the model for them |
 | `compress.sh` | Writes Brotli and gzip copies of `dist/` for the web server |
 | `Dockerfile`, `docker.sh` | The build environment and the server image |
 | `server/Caddyfile` | The web server's configuration |

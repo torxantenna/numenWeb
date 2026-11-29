@@ -9,8 +9,9 @@
 {$SITE_ADDRESS::80} {
 	root * /srv
 
-	# compress.sh writes .br and .gz copies of the large files: about 38 MB
-	# (Brotli) or 43 MB (gzip) instead of 78 MB.
+	# compress.sh writes .br and .gz copies of the large files: about 1.6 MB
+	# (Brotli) or 2.2 MB (gzip) instead of 7.2 MB. The page downloads the
+	# speech model (41 MB) from Hugging Face.
 	file_server {
 		precompressed br gzip
 	}

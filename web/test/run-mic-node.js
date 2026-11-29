@@ -21,6 +21,7 @@ require(path.join(dist, "wasm_exec.js"));
 const createVosk = require(path.join(dist, "vosk.js"));
 const { createNumenFS } = require(path.join(dist, "numen-fs.js"));
 const { startNumen } = require(path.join(dist, "numen-web.js"));
+const { getModelArrayBuffer } = require("./model.js");
 const { Resampler, Chunker } = require(path.join(dist, "mic-worklet.js"));
 
 // Returns { rate, samples: Float32Array } for a 16-bit PCM WAV (first channel).
@@ -51,14 +52,14 @@ const read = (f) => {
 };
 
 let actions = [];
-startNumen({
+getModelArrayBuffer(dist).then((modelZip) => startNumen({
 	createVosk,
 	Go: globalThis.Go,
 	createNumenFS,
 	files: {
 		voskWasm: read(path.join(dist, "vosk.wasm")),
 		numenWasm: read(path.join(dist, "numen.wasm")),
-		modelTar: read(path.join(dist, "model.tar")),
+		modelZip,
 		phrasesTar: read(path.join(dist, "phrases.tar")),
 	},
 	on: {
@@ -82,7 +83,7 @@ startNumen({
 		action: (a) => actions.push(a),
 		log: (l) => console.error(l),
 	},
-}).then((n) => {
+})).then((n) => {
 	numen = n;
 	return n.done;
 }).then((code) => {

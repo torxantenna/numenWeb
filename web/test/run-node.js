@@ -21,20 +21,21 @@ require(path.join(dist, "wasm_exec.js")); // defines globalThis.Go
 const createVosk = require(path.join(dist, "vosk.js"));
 const { createNumenFS } = require(path.join(dist, "numen-fs.js"));
 const { startNumen } = require(path.join(dist, "numen-web.js"));
+const { getModelArrayBuffer } = require("./model.js");
 
 const read = (f) => {
 	const b = fs.readFileSync(f);
 	return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
 };
 
-startNumen({
+getModelArrayBuffer(dist).then((modelZip) => startNumen({
 	createVosk,
 	Go: globalThis.Go,
 	createNumenFS,
 	files: {
 		voskWasm: read(path.join(dist, "vosk.wasm")),
 		numenWasm: read(path.join(dist, "numen.wasm")),
-		modelTar: read(path.join(dist, "model.tar")),
+		modelZip,
 		phrasesTar: read(path.join(dist, "phrases.tar")),
 		extra: { "/test/test.phrases": read(phrasesFile), "/test/test.wav": read(audioFile) },
 	},
@@ -44,7 +45,7 @@ startNumen({
 		action: (a) => console.error("  action: " + a),
 		log: (l) => console.error(l),
 	},
-}).then((numen) => numen.done).then((code) => {
+})).then((numen) => numen.done).then((code) => {
 	process.exitCode = code;
 }).catch((err) => {
 	console.error(err);
