@@ -1,0 +1,45 @@
+diff --git a/castervoice/lib/settings.py b/castervoice/lib/settings.py
+index 186f071..53d5d91 100644
+--- a/castervoice/lib/settings.py
++++ b/castervoice/lib/settings.py
+@@ -1,3 +1,4 @@
++import errno
+ import sys, os
+ from collections.abc import Mapping
+ import io
+@@ -144,7 +145,7 @@ def _find_natspeak():
+                 DisplayVersion = winreg.QueryValueEx(skey, 'DisplayVersion')[0]
+                 InstallLocation = winreg.QueryValueEx(skey, 'InstallLocation')[0]
+             except OSError as error:
+-                if error.errno == 2:  # Suppresses '[Error 2] The system cannot find the file specified'
++                if error.errno == errno.ENOENT:  # Suppresses '[Error 2] The system cannot find the file specified'
+                     pass
+                 else:
+                     printer.out(error)
+diff --git a/castervoice/lib/utilities.py b/castervoice/lib/utilities.py
+index 6b7f005..ec08cc8 100644
+--- a/castervoice/lib/utilities.py
++++ b/castervoice/lib/utilities.py
+@@ -1,3 +1,4 @@
++import errno
+ import io
+ import json
+ import os
+@@ -119,7 +120,7 @@ def load_toml_file(path):
+         with io.open(path, "rt", encoding="utf-8") as f:
+             result = tomlkit.loads(f.read()).value
+     except IOError as e:
+-        if e.errno == 2:  # The file doesn't exist.
++        if e.errno == errno.ENOENT:  # The file doesn't exist.
+             save_toml_file(result, path)
+         else:
+             raise
+@@ -145,7 +146,7 @@ def load_json_file(path):
+         with io.open(path, "rt", encoding="utf-8") as json_file:
+             result = json.load(json_file)
+     except IOError as e:
+-        if e.errno == 2:  # The file doesn't exist.
++        if e.errno == errno.ENOENT:  # The file doesn't exist.
+             save_json_file(result, path)
+         else:
+             raise

@@ -1,0 +1,4 @@
+dist/
+work/
+kag-wasm/work/
+node_modules/

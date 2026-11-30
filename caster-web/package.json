@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "description": "Test dependencies for the Caster proof of concept",
+  "dependencies": {
+    "pyodide": "314.0.8"
+  }
+}

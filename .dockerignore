@@ -6,3 +6,6 @@ web/vosk-wasm/work
 **/node_modules
 numen/tmp
 numen/numen
+caster-web/dist
+caster-web/work
+caster-web/kag-wasm/work

@@ -1,0 +1,91 @@
+diff --git a/dragonfly/actions/keyboard/__init__.py b/dragonfly/actions/keyboard/__init__.py
+index 0449aee..f982222 100644
+--- a/dragonfly/actions/keyboard/__init__.py
++++ b/dragonfly/actions/keyboard/__init__.py
+@@ -41,6 +41,14 @@ elif sys.platform == "darwin":
+         DarwinKeySymbols as KeySymbols
+     )
+ 
++elif sys.platform == "emscripten":
++    # Web browsers, under Pyodide.
++    from ._web import (
++        WebKeyboard as Keyboard,
++        WebTypeable as Typeable,
++        WebKeySymbols as KeySymbols
++    )
++
+ elif IS_X11:
+     # Import classes for X11.  This is typically used on Unix-like systems.
+     # The DISPLAY environment variable is normally set in an X11 session.
+diff --git a/dragonfly/actions/keyboard/_web.py b/dragonfly/actions/keyboard/_web.py
+new file mode 100644
+index 0000000..d488b23
+--- /dev/null
++++ b/dragonfly/actions/keyboard/_web.py
+@@ -0,0 +1,53 @@
++#
++# This file is part of Dragonfly.
++#
++# Dragonfly is free software: you can redistribute it and/or modify it
++# under the terms of the GNU Lesser General Public License as published
++# by the Free Software Foundation, either version 3 of the License, or
++# (at your option) any later version.
++#
++# Dragonfly is distributed in the hope that it will be useful, but
++# WITHOUT ANY WARRANTY; without even the implied warranty of
++# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++# Lesser General Public License for more details.
++#
++# You should have received a copy of the GNU Lesser General Public
++# License along with Dragonfly.  If not, see
++#   <http://www.gnu.org/licenses/>.
++#
++
++"""
++Keyboard for web browsers, under Pyodide (``sys.platform == "emscripten"``).
++
++A web page can't type into other programs, so this keyboard hands the
++events to a handler that the page sets, which can show them, or type them
++into an element on the page. Keys use the X11 names of the xdotool
++keyboard, such as ``Return``, ``Control_L`` and ``U0041`` (``A``).
++"""
++
++from dragonfly.actions.keyboard._x11_base import (BaseX11Keyboard,
++                                                  X11Typeable,
++                                                  XdoKeySymbols,
++                                                  KEY_TRANSLATION)
++
++
++class WebKeyboard(BaseX11Keyboard):
++    """ Keyboard that passes events to :attr:`handler`. """
++
++    #: Called with a list of ``(key, down, timeout)`` tuples.
++    handler = None
++
++    @classmethod
++    def send_keyboard_events(cls, events):
++        cls._log.debug("Keyboard.send_keyboard_events %r", events)
++        if not events:
++            return
++        if cls.handler is None:
++            raise NotImplementedError("No keyboard handler is set; set "
++                                      "WebKeyboard.handler.")
++        cls.handler([(KEY_TRANSLATION.get(key, key), down, timeout)
++                     for (key, down, timeout) in events])
++
++
++WebTypeable = X11Typeable
++WebKeySymbols = XdoKeySymbols
+diff --git a/dragonfly/engines/backend_kaldi/__init__.py b/dragonfly/engines/backend_kaldi/__init__.py
+index 65fc94d..a0a1ae3 100644
+--- a/dragonfly/engines/backend_kaldi/__init__.py
++++ b/dragonfly/engines/backend_kaldi/__init__.py
+@@ -43,7 +43,7 @@ def is_engine_available(**kwargs):
+     if _engine:
+         return True
+ 
+-    if struct.calcsize("P") == 4:  # 32-bit
++    if struct.calcsize("P") == 4 and sys.platform != "emscripten":  # 32-bit
+         _log.warning("The Python environment is 32-bit.  Kaldi requires a "
+                      "64-bit Python environment.")
+         return False
