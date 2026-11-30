@@ -6,8 +6,11 @@
 # 2. Caster with Dragonfly's Kaldi engine, recognizing test/wav/*.wav (the same
 #    phrases, synthesized with espeak-ng).
 #
-# Each checks what Caster heard and the keys it pressed. "brov" isn't in the
-# model's lexicon (see README.md), so the Kaldi engine hears "ross" instead.
+# Each checks what Caster heard and the keys it pressed. The Kaldi engine's
+# results are those of KAG's native Linux build, on the same recordings in the
+# same order (Kaldi adapts to the speaker from one utterance to the next):
+# "brov" isn't in the model's lexicon (see README.md), so it hears "ross", and
+# it hears espeak-ng's "dot tau com" as "dot two tau com".
 set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
 DIST="$HERE/dist"
@@ -45,8 +48,8 @@ heard: sauce
 keys: key Up
 heard: arch ross char
 keys: type a | key Right | type c
-heard: dot tau com
-keys: type . | key Escape | key End | type , | key Return
+heard: dot two tau com
+keys: type . | type . | key Escape | key End | type , | key Return
 heard: lease ross
 keys: key Left | key Right" "$(node "$HERE/test/run.mjs" "$DIST" kaldi \
 	"$W/numb-forty-two.wav" "$W/say-hello-world.wav" "$W/sauce.wav" \

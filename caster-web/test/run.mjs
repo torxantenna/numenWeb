@@ -12,6 +12,7 @@
 //
 // Caster's own messages and timings go to stderr.
 import { loadPyodide } from "pyodide";
+import fs from "node:fs";
 import path from "node:path";
 
 const [dist, engine, ...inputs] = process.argv.slice(2);
@@ -20,7 +21,7 @@ const t0 = Date.now();
 const py = await loadPyodide({ stdout: err, stderr: err });
 const mount = (host, at) => {
 	py.FS.mkdirTree(at);
-	py.FS.mount(py.FS.filesystems.NODEFS, { root: path.resolve(host) }, at);
+	py.FS.mount(py.FS.filesystems.NODEFS, { root: fs.realpathSync(host) }, at);
 };
 mount(path.join(dist, "python"), "/python");
 mount(path.join(dist, "wheels"), "/wheels");

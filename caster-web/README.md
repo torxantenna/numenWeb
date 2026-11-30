@@ -16,9 +16,10 @@ demo, a page shows the keys instead of pressing them.
 
 ## Results
 
-`test.sh` runs six synthesized phrases (`test/wav/`) through Caster with the
-Kaldi engine in WebAssembly. Caster hears the same words as with the native
-Linux build of KAG, and presses the same keys:
+`test.sh` runs six phrases, synthesized with espeak-ng (`test/wav/`), through
+Caster with the Kaldi engine in WebAssembly. Caster hears the same words as with
+the native Linux build of KAG, given the recordings in the same order, and
+presses the same keys:
 
 | Phrase | Heard | Keys |
 |---|---|---|
@@ -26,10 +27,14 @@ Linux build of KAG, and presses the same keys:
 | say hello world | say hello world | `type hello world` |
 | sauce | sauce | `key Up` |
 | arch brov char | arch ross char | `type a`, `key Right`, `type c` |
-| dot tau com | dot tau com | `type .`, `key Escape`, `key End`, `type ,`, `key Return` |
+| dot tau com | dot two tau com | `type .`, `type .`, `key Escape`, `key End`, `type ,`, `key Return` |
 | lease ross | lease ross | `key Left`, `key Right` |
 
-("brov" isn't in the model's lexicon, natively too; see below.)
+The two mistakes are the native build's too. "brov" isn't in the model's
+lexicon (see below). "dot tau com" is borderline: Kaldi adapts to the speaker
+as it goes, and natively it hears "dot tau com" if it has heard "dot com"
+first, but "dot two tau com" as the first utterance or after the four before it
+here. Synthesized speech is a hard case for a model trained on people.
 
 On a 4-core cloud machine, in Node 22:
 
