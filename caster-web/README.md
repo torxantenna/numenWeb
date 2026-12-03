@@ -31,10 +31,14 @@ presses the same keys:
 | lease ross | lease ross | `key Left`, `key Right` |
 
 The two mistakes are the native build's too. "brov" isn't in the model's
-lexicon (see below). "dot tau com" is borderline: Kaldi adapts to the speaker
-as it goes, and natively it hears "dot tau com" if it has heard "dot com"
-first, but "dot two tau com" as the first utterance or after the four before it
-here. Synthesized speech is a hard case for a model trained on people.
+lexicon (see below). "dot tau com" is borderline, and what Kaldi hears depends
+on what it heard before: "dot two tau com" as the first utterance, or after the
+four before it here, but "dot tau com" right after "sauce" alone. That isn't
+speaker adaptation, which Dragonfly doesn't carry between utterances by default
+(`save_adaptation_state`), nor a change in which rules are active, which is the
+same each time. The likeliest cause is KAG's decoding graph, which is expanded
+lazily and kept between utterances, but I haven't confirmed it. Synthesized
+speech is a hard case for a model trained on people.
 
 On a 4-core cloud machine, in Node 22:
 
@@ -89,7 +93,7 @@ expect it:
   after warning that they aren't, waits 10 seconds for you to read it. Here
   they're loaded from source, so the check is skipped.
 - **Pronunciations.** KAG can generate pronunciations for words missing from
-  the lexicon with g2p_en, but that isn't available, so it's turned off.
+  the lexicon with g2p_en, but it isn't installed here, so that's turned off.
 
 ### Patches
 
@@ -123,12 +127,15 @@ all of them.
 ## What's left for a web demo
 
 - **A smaller model.** The model is 1 GB unzipped (a 400 MB download). The
-  dictation graph, `Dictation.fst`, is 712 MB of that. Commands need about
-  160 MB (`final.mdl`, `L_disambig.fst`, the iVector extractor, word and phone
-  tables). KAG can compile a dictation graph from any language model
-  (`Compiler.compile_agf_dictation_fst`), so a demo needs a much smaller one,
-  for example from a pruned language model with a smaller vocabulary. Even
-  then, expect a few times Numen's 38 MB download.
+  dictation graph, `Dictation.fst`, is 712 MB of that (237 MB gzipped). Besides
+  it, KAG reads about 150 MB: mostly the acoustic model, `final.mdl` (67 MB,
+  which hardly compresses), `L_disambig.fst` (32 MB, 3.5 MB gzipped), the
+  iVector extractor (19 MB) and lexicon tables. KAG can compile a dictation
+  graph from any language model (`Compiler.compile_agf_dictation_fst`), so a
+  demo needs a much smaller one, for example from a pruned language model with
+  a smaller vocabulary. `final.mdl` also contains a branch only used in
+  training (`output-xent`, 6.4 MB). Even then, expect a few times Numen's
+  38 MB download.
 - **The microphone.** Dragonfly's recognition loop (`do_recognition`) waits for
   audio, so it would block the worker's event loop. Instead, the AudioWorklet
   can write into a SharedArrayBuffer that Python reads, waiting with
@@ -140,8 +147,13 @@ all of them.
   browser.
 - **Missing words.** 54 of the words in Caster's default grammars aren't in
   the model's lexicon, such as "brov", "prekris", "stoosh" and "sikuli".
-  Natively, KAG would generate pronunciations for them with g2p_en. That could
-  be done when building the demo, adding them to `user_lexicon.txt`.
+  KAG generates pronunciations for them with g2p_en. That could be done when
+  building the demo, adding them to `user_lexicon.txt`. g2p_en also works under
+  Pyodide (5.4 MB of wheels, 9 MB of NLTK data, 5.6 s to load), given NLTK's
+  current `averaged_perceptron_tagger_eng` data rather than the old tagger in
+  the model's `g2p/`, `jaraco.functools` (which inflect needs), and
+  `os.geteuid = os.getuid` (NLTK calls it; Pyodide lacks it). That would only
+  be needed for words added in the browser.
 - **Starting faster.** Of the 8.5 s, compiling Caster's 24 grammar rules takes
   2.4 s. KAG caches compiled rules in its `tmp_dir` (3 MB for Caster), keyed by
   their content, so a demo could include them, or keep them in IndexedDB; with

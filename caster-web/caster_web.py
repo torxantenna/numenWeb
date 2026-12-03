@@ -69,7 +69,7 @@ def _get_engine(name, **options):
         # Audio comes from the page, not from Dragonfly's microphone class.
         options.setdefault("audio_input_device", False)
         # Generating pronunciations for words missing from the model's
-        # lexicon needs g2p_en, which isn't available here.
+        # lexicon needs g2p_en, which isn't installed here.
         options.setdefault("auto_add_to_user_lexicon", False)
         return get_engine("kaldi", **options)
     raise ValueError("unsupported engine: %r" % (name,))

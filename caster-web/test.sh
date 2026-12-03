@@ -8,7 +8,7 @@
 #
 # Each checks what Caster heard and the keys it pressed. The Kaldi engine's
 # results are those of KAG's native Linux build, on the same recordings in the
-# same order (Kaldi adapts to the speaker from one utterance to the next):
+# same order (the results depend on what came before; see README.md):
 # "brov" isn't in the model's lexicon (see README.md), so it hears "ross", and
 # it hears espeak-ng's "dot tau com" as "dot two tau com".
 set -eu
