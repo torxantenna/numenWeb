@@ -41,7 +41,7 @@ On a 4-core cloud machine, in Node 22:
 | | WebAssembly | Native |
 |---|---|---|
 | Recognition | 0.40–0.56× real time | about 0.3× real time |
-| Starting the engine and Caster, compiling its grammars | 20 s | 19 s |
+| Starting the engine and Caster, compiling its grammars | 8.5 s | |
 | Memory | 1.1 GB (mostly the dictation graph) | |
 
 The WebAssembly build uses one thread and no SIMD.
@@ -85,6 +85,9 @@ expect it:
 - **Other processes.** Caster starts its HUD, a separate Qt program it talks
   to over XML-RPC. Here Caster's messages go to a handler instead, which a page
   could show.
+- **pip.** Caster checks that its dependencies are installed with pip, and
+  after warning that they aren't, waits 10 seconds for you to read it. Here
+  they're loaded from source, so the check is skipped.
 - **Pronunciations.** KAG can generate pronunciations for words missing from
   the lexicon with g2p_en, but that isn't available, so it's turned off.
 
@@ -139,9 +142,11 @@ all of them.
   the model's lexicon, such as "brov", "prekris", "stoosh" and "sikuli".
   Natively, KAG would generate pronunciations for them with g2p_en. That could
   be done when building the demo, adding them to `user_lexicon.txt`.
-- **Starting faster.** KAG caches compiled grammars (3 MB for Caster), keyed by
-  their content, so a demo could include them, or keep them in IndexedDB.
-  Python could also be precompiled.
+- **Starting faster.** Of the 8.5 s, compiling Caster's 24 grammar rules takes
+  2.4 s. KAG caches compiled rules in its `tmp_dir` (3 MB for Caster), keyed by
+  their content, so a demo could include them, or keep them in IndexedDB; with
+  the cache, compiling takes 0.3 s. Precompiling Caster's Python to bytecode
+  made no difference.
 - **The page.** Like Numen's: download progress, a "Start listening" button,
   what Caster heard, its messages (instead of the HUD), and the keys. It could
   also type into a text box on the page. Caster's application-specific rules

@@ -17,6 +17,8 @@ places where they expect it:
 - **Other processes.** Caster's HUD is a separate Qt program that Caster
   talks to over XML-RPC, and starts at load. Here Caster's messages go to a
   handler instead, so the page can show them.
+- **pip.** Caster checks that its dependencies are installed with pip, and
+  waits 10 seconds after warning that they aren't. Here that check is skipped.
 
 Usage::
 
@@ -101,6 +103,11 @@ def start(engine_name, on_keys, on_print, caster_dir="/python/Caster", **options
 
     hud_support.start_hud = lambda: None
     hud_support.HudPrintMessageHandler = PageMessageHandler
+    # Caster checks that its pip packages are installed, and if any aren't,
+    # says so and waits 10 seconds for you to read it. Here they're loaded
+    # from source instead, and Caster runs without the optional ones.
+    from castervoice.lib.ctrl import dependencies
+    dependencies.DependencyMan.initialize = lambda self: None
 
     import _caster  # noqa: F401 (loading it starts Caster)
     if engine_name == "kaldi":
