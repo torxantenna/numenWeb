@@ -45,7 +45,7 @@ On a 4-core cloud machine, in Node 22:
 | | WebAssembly | Native |
 |---|---|---|
 | Recognition | 0.40–0.56× real time | about 0.3× real time |
-| Starting the engine and Caster, compiling its grammars | 8.5 s | |
+| Starting the engine and Caster, with KAG's cache | 8.2 s | |
 | Memory | 1.1 GB (mostly the dictation graph) | |
 
 The WebAssembly build uses one thread and no SIMD.
@@ -111,6 +111,35 @@ expect it:
   `jaraco.functools` and an `os.geteuid` stand-in. It would only be needed to
   add words in the browser.)
 
+### The model
+
+`build-web-model.sh` puts the model files that the page would load, and the
+tests use, in `dist/web-model`:
+
+- **Only the files KAG reads.** KAG keeps "base" copies of its lexicon tables,
+  to rebuild the lexicon from when `user_lexicon.txt` changes. That doesn't
+  happen in the browser, so they're left out (but `words.base.txt`, which KAG
+  also reads at start-up). So are `G.fst`, the language model the dictation
+  graph was built from, and the `g2p/` data.
+- **The acoustic model, `final.mdl`, without its training-only branch.**
+  Chain models are trained with a second output (`output-xent`) that
+  recognition never uses. Kaldi's `nnet3-am-copy`, built for Node from the
+  same libraries (`dist/tools`), removes it: 70.6 MB becomes 63.8 MB. The
+  words recognized are the same, natively and in WebAssembly; scores differ
+  around the seventh significant digit, from float rounding, as Kaldi plans the
+  computation differently without the branch.
+- **KAG's cache.** KAG checks the model's files against `file_cache.json`, and
+  rebuilds the lexicon FST and tables if it's missing or out of date; it keeps
+  compiled grammar rules in `cache/`, named by their content (25 files, 3 MB
+  for Caster). The build starts Caster once, in Node, to fill both, so the page
+  needn't. The entries depend on files' names and contents, not their paths.
+  Starting then compiles nothing, and running changes nothing.
+
+Without the dictation graph, `dist/web-model` is 134.5 MB, or 79.7 MB as a tar
+compressed with Brotli (quality 11), as Numen's demo serves its model. The
+acoustic model is most of that: 55.5 MB with Brotli. The dictation graph,
+still the original, adds 679 MB (237 MB with gzip); see "What's left".
+
 ### Patches
 
 All small, and all likely to be wanted upstream:
@@ -142,16 +171,15 @@ all of them.
 
 ## What's left for a web demo
 
-- **A smaller model.** The model is 1 GB unzipped (a 400 MB download). The
-  dictation graph, `Dictation.fst`, is 712 MB of that (237 MB gzipped). Besides
-  it, KAG reads about 150 MB: mostly the acoustic model, `final.mdl` (67 MB,
-  which hardly compresses), `L_disambig.fst` (32 MB, 3.5 MB gzipped), the
-  iVector extractor (19 MB) and lexicon tables. KAG can compile a dictation
-  graph from any language model (`Compiler.compile_agf_dictation_fst`), so a
-  demo needs a much smaller one, for example from a pruned language model with
-  a smaller vocabulary. `final.mdl` also contains a branch only used in
-  training (`output-xent`, 6.4 MB). Even then, expect a few times Numen's
-  38 MB download.
+- **A smaller dictation graph.** `Dictation.fst` is 679 MB (237 MB with
+  gzip), far too much to download on each visit. It's only used for the
+  free-text slots in Caster's rules (`<dictation>`, as in "say …"): commands
+  are compiled from the lexicon, which stays whole. KAG can compile a
+  dictation graph from any language model whose words are in the model's
+  lexicon (`Compiler.compile_agf_dictation_fst`), so the plan is a smaller,
+  different one. That makes dictation differ from native Caster's, so the page
+  should say so. Loading the graph is also most of the 4.4 s it takes to start
+  the engine.
 - **The microphone.** Dragonfly's recognition loop (`do_recognition`) waits for
   audio, so it would block the worker's event loop. Instead, the AudioWorklet
   can write into a SharedArrayBuffer that Python reads, waiting with
@@ -161,11 +189,6 @@ all of them.
   takes any source of audio blocks, so the rest of the engine's loop stays as
   it is. JavaScript Promise Integration would also work, but not in every
   browser.
-- **Starting faster.** Of the 8.5 s, compiling Caster's 24 grammar rules takes
-  2.4 s. KAG caches compiled rules in its `tmp_dir` (3 MB for Caster), keyed by
-  their content, so a demo could include them, or keep them in IndexedDB; with
-  the cache, compiling takes 0.3 s. Precompiling Caster's Python to bytecode
-  made no difference.
 - **The page.** Like Numen's: download progress, a "Start listening" button,
   what Caster heard, its messages (instead of the HUD), and the keys. It could
   also type into a text box on the page. Caster's application-specific rules
@@ -184,8 +207,9 @@ built with, unless it's already on your `PATH`.
 
 This builds `libkaldi-dragonfly.so` the first time (most of an hour on four
 cores, in `kag-wasm/work`), builds or downloads the Python packages, downloads
-and checks the model, fetches and patches the Python sources, and puts
-everything in `dist/`.
+and checks the model, fetches and patches the Python sources, adds the missing
+pronunciations (`build-lexicon.sh`, in a native virtual environment in
+`work/`), prepares `dist/web-model`, and puts everything in `dist/`.
 
 ## Testing
 
@@ -217,6 +241,8 @@ node test/run.mjs dist text "numb forty two"
 | `build-wheels.sh` | Python packages Pyodide doesn't include, and webrtcvad built for it |
 | `sources.sh` | Fetches and patches Caster, Dragonfly and KAG's Python code |
 | `fetch-model.sh` | Downloads and checks the model |
+| `build-lexicon.sh` | Adds pronunciations for Caster's words the lexicon lacks, with native Caster |
+| `build-web-model.sh` | Prepares the model files the page loads, with KAG's cache |
 | `patches/` | The patches described above |
 | `test/` | The test runner, recordings, and the script that makes them |
 | `package.json` | Pyodide, for the tests |

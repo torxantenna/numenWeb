@@ -6,6 +6,9 @@
 #   dist/python/                Caster, Dragonfly and KAG (patched)
 #   dist/model/                 the Kaldi model, with pronunciations for
 #                               Caster's words that it lacks (build-lexicon.sh)
+#   dist/web-model/             the files of it the page loads, prepared for
+#                               the browser (build-web-model.sh)
+#   dist/tools/                 Kaldi's nnet3-am-copy, for Node
 #
 #   ./build.sh
 #
@@ -18,7 +21,8 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 DIST="$HERE/dist"
 mkdir -p "$DIST"
 
-[ -e "$DIST/libkaldi-dragonfly.so" ] || "$HERE/kag-wasm/build.sh" "$DIST"
+[ -e "$DIST/libkaldi-dragonfly.so" ] && [ -e "$DIST/tools/nnet3-am-copy.js" ] ||
+	"$HERE/kag-wasm/build.sh" "$DIST"
 [ -d "$DIST/wheels" ] || "$HERE/build-wheels.sh" "$DIST"
 [ -d "$DIST/model" ] || "$HERE/fetch-model.sh" "$DIST"
 
@@ -31,4 +35,6 @@ mkdir -p "$DIST"
 mkdir -p "$DIST/python/kaldi_active_grammar/exec/emscripten"
 cp "$DIST/libkaldi-dragonfly.so" "$DIST/python/kaldi_active_grammar/exec/emscripten/"
 cp "$HERE/caster_web.py" "$DIST/python/"
+# The model files the page loads, with KAG's cache.
+"$HERE/build-web-model.sh" "$DIST"
 echo "Built $DIST"

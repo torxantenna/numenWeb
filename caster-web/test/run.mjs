@@ -4,7 +4,8 @@
 //   node test/run.mjs DIST kaldi FILE.wav...
 //   node test/run.mjs DIST text "PHRASE"...
 //
-// DIST is the output of build.sh. For each input it prints what Caster heard
+// DIST is the output of build.sh; the Kaldi engine uses DIST/web-model, as the
+// page would. For each input it prints what Caster heard
 // and the keys it pressed, as xdotool-style commands:
 //
 //   heard: numb forty two
@@ -26,7 +27,7 @@ const mount = (host, at) => {
 mount(path.join(dist, "python"), "/python");
 mount(path.join(dist, "wheels"), "/wheels");
 if (engine === "kaldi") {
-	mount(path.join(dist, "model"), "/model");
+	mount(path.join(dist, "web-model"), "/model");
 	for (const dir of new Set(inputs.map((f) => path.dirname(path.resolve(f))))) mount(dir, dir);
 }
 await py.loadPackage(["micropip", "cffi", "numpy", "six", "packaging", "regex", "future", "setuptools"],
@@ -54,15 +55,11 @@ def on_keys(events):
     keys.extend(caster_web.key_names(events))
 
 t = time.time()
-options = dict(model_dir="/model", tmp_dir="/tmp/kaldi", lazy_compilation=False) if ENGINE == "kaldi" else {}
-engine = caster_web.start(ENGINE, on_keys=on_keys, on_print=lambda s: print("  [caster]", s.strip()), **options)
+options = dict(model_dir="/model", tmp_dir="/model/cache", lazy_compilation=False) if ENGINE == "kaldi" else {}
+engine = caster_web.start(ENGINE, on_keys=on_keys, on_print=lambda s: print("  [caster]", s.strip()),
+                          on_heard=lambda words: out("heard: " + (" ".join(words) if words else "(nothing)")),
+                          **options)
 print("caster started with the %s engine in %.1f s" % (ENGINE, time.time() - t))
-
-from dragonfly import RecognitionObserver
-class Observer(RecognitionObserver):
-    def on_recognition(self, words, results=None): out("heard: " + " ".join(words))
-    def on_failure(self, results=None): out("heard: (nothing)")
-Observer().register()
 
 for item in INPUTS:
     del keys[:]

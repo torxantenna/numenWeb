@@ -75,14 +75,19 @@ def _get_engine(name, **options):
     raise ValueError("unsupported engine: %r" % (name,))
 
 
-def start(engine_name, on_keys, on_print, caster_dir="/python/Caster", **options):
+def start(engine_name, on_keys, on_print, on_heard=None, caster_dir="/python/Caster",
+          **options):
     """
     Connects the Dragonfly engine *engine_name* ("kaldi" or "text") with
     *options*, then loads Caster from *caster_dir*, as its ``_caster.py`` does
     when Dragonfly's loader runs it. Returns the engine.
 
     *on_keys* is called with each list of ``(key, down, timeout)`` key events,
-    and *on_print* with each message Caster would show in its HUD.
+    and *on_print* with each message Caster would show in its HUD. If given,
+    *on_heard* is called with the words of each recognition, or None when the
+    engine heard speech that matched nothing. (Dragonfly implements this with
+    a grammar of its own, so it's registered here, before the grammars are
+    compiled.)
     """
     _prepare()
     from dragonfly.actions.keyboard import Keyboard
@@ -110,6 +115,18 @@ def start(engine_name, on_keys, on_print, caster_dir="/python/Caster", **options
     dependencies.DependencyMan.initialize = lambda self: None
 
     import _caster  # noqa: F401 (loading it starts Caster)
+    if on_heard is not None:
+        from dragonfly import RecognitionObserver
+
+        class Observer(RecognitionObserver):
+            def on_recognition(self, words, results=None):
+                on_heard(list(words))
+
+            def on_failure(self, results=None):
+                on_heard(None)
+
+        engine._caster_web_observer = Observer()  # keep it alive
+        engine._caster_web_observer.register()
     if engine_name == "kaldi":
         engine.prepare_for_recognition()  # compile the grammars now
     return engine

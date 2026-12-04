@@ -6,7 +6,8 @@
 #
 #   ./build.sh [OUTDIR]
 #
-# Writes OUTDIR/libkaldi-dragonfly.so (OUTDIR defaults to ../dist). Sources and
+# Writes OUTDIR/libkaldi-dragonfly.so (OUTDIR defaults to ../dist), and Kaldi's
+# nnet3-am-copy as OUTDIR/tools/nnet3-am-copy.js, for Node. Sources and
 # intermediate files go in $WORKDIR (default ./work), and Emscripten is
 # installed there too unless the right version of emcc is already on $PATH.
 # Each stage records a stamp file, so rerunning the script only redoes what
@@ -161,5 +162,20 @@ libs="$libs $PREFIX/lib/libfstscript.a $PREFIX/lib/libfst.a $PREFIX/lib/libfstng
 # shellcheck disable=SC2086
 em++ -O3 $CXX_EH -sSIDE_MODULE=1 kaldi/src/dragonfly/*.o -Wl,--no-whole-archive $libs \
 	-o "$OUT/libkaldi-dragonfly.so"
-
 echo "Built $OUT/libkaldi-dragonfly.so"
+
+# Kaldi's nnet3-am-copy, for preparing the model at build time
+# (../build-web-model.sh), as a Node program with direct access to files. It
+# uses the libraries above, so no native Kaldi build is needed.
+mkdir -p "$OUT/tools"
+libs=""
+for d in nnet3 cudamatrix lat fstext hmm tree util matrix base; do
+	libs="$libs kaldi/src/$d/kaldi-$d.a"
+done
+# shellcheck disable=SC2086
+em++ -O2 $CXX_EH -std=c++14 -DFST_NO_DYNAMIC_LINKING -DHAVE_CLAPACK -DKALDI_DOUBLEPRECISION=0 \
+	-Ikaldi/src -Ikaldi/tools/CLAPACK -I"$PREFIX/include" \
+	kaldi/src/nnet3bin/nnet3-am-copy.cc $libs "$PREFIX/lib/libfst.a" \
+	"$PREFIX/lib/libopenblas.a" "$PREFIX/lib/liblapack.a" "$PREFIX/lib/libblas.a" "$PREFIX/lib/libf2c.a" \
+	-sNODERAWFS=1 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=5MB -o "$OUT/tools/nnet3-am-copy.js"
+echo "Built $OUT/tools/nnet3-am-copy.js"
