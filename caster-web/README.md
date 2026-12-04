@@ -150,8 +150,12 @@ All small, and all likely to be wanted upstream:
 - **Dragonfly** (`dragonfly-web.patch`): adds the web keyboard. Its Kaldi engine
   refuses to run on 32-bit Python, because KAG's binaries are 64-bit; that
   doesn't apply to a wasm32 build of KAG.
-- **KAG** (`kag-emscripten-platform.patch`): recognizes the Emscripten platform,
-  and finds its library in `exec/emscripten/`.
+- **KAG** (`kag-web.patch`): recognizes the Emscripten platform, and finds its
+  library in `exec/emscripten/`. It also adds the noise words (`<unk>`,
+  `!SIL`) to the top-level FST in sorted order. They're in a `frozenset`, whose
+  order depends on Python's per-process hash seed, so the FST, and the cache
+  file it's saved as, came in two versions, and on about half of starts KAG
+  compiled it again (natively too, where it costs little).
 - **OpenFST 1.6.7** (`openfst-1.6.7-libcxx.patch`): two fixes for current
   Clang and libc++. A copy constructor names a member that doesn't exist, and
   `synchronize.h` uses `std::basic_string<int>`, for which libc++ no longer

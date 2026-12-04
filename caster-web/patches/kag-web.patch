@@ -1,6 +1,21 @@
+diff --git a/kaldi_active_grammar/compiler.py b/kaldi_active_grammar/compiler.py
+index 8ce9d69..c49a0cd 100644
+--- a/kaldi_active_grammar/compiler.py
++++ b/kaldi_active_grammar/compiler.py
+@@ -526,7 +526,7 @@ class Compiler(object):
+                     # (state_initial, state_initial),  # FIXME: test this
+                     # (state_final, state_final),
+                     ]:
+-                for word in noise_words:
++                for word in sorted(noise_words):  # in a fixed order, so the FST (and its cache file name) is the same each run
+                     fst.add_arc(state_from, state_to, word)
+ 
+         return kaldi_rule
+diff --git a/kaldi_active_grammar/ffi.py b/kaldi_active_grammar/ffi.py
+index 936ed35..79391c8 100644
 --- a/kaldi_active_grammar/ffi.py
 +++ b/kaldi_active_grammar/ffi.py
-@@ -15,7 +15,7 @@
+@@ -15,7 +15,7 @@ from cffi import FFI
  from .utils import exec_dir, platform
  
  _ffi = FFI()
@@ -9,9 +24,11 @@
  _c_source_ignore_regex = re.compile(r'(\b(extern|DRAGONFLY_API)\b)|("C")|(//.*$)', re.MULTILINE)  # Pattern for extraneous stuff to be removed
  
  def encode(text):
+diff --git a/kaldi_active_grammar/utils.py b/kaldi_active_grammar/utils.py
+index 823f997..eea07a5 100644
 --- a/kaldi_active_grammar/utils.py
 +++ b/kaldi_active_grammar/utils.py
-@@ -77,6 +77,7 @@
+@@ -77,6 +77,7 @@ else:
  if sys.platform.startswith('win'): platform = 'windows'
  elif sys.platform.startswith('linux'): platform = 'linux'
  elif sys.platform.startswith('darwin'): platform = 'macos'

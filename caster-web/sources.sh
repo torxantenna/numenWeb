@@ -41,7 +41,7 @@ fetch Caster https://github.com/dictation-toolbox/Caster.git "$CASTER_REV" \
 fetch dragonfly https://github.com/dictation-toolbox/dragonfly.git "$DRAGONFLY_REV" \
 	dragonfly-web.patch
 fetch kaldi-active-grammar https://github.com/daanzu/kaldi-active-grammar.git "$KAG_REV" \
-	kag-emscripten-platform.patch
+	kag-web.patch
 
 rm -rf "$OUT/python"
 mkdir -p "$OUT/python"

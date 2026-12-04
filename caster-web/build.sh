@@ -31,7 +31,7 @@ mkdir -p "$DIST"
 # native Caster generates them on its first start.
 [ -s "$DIST/model/user_lexicon.txt" ] || "$HERE/build-lexicon.sh" "$DIST"
 # Where KAG's ffi.py looks for its library on Emscripten (see
-# patches/kag-emscripten-platform.patch).
+# patches/kag-web.patch).
 mkdir -p "$DIST/python/kaldi_active_grammar/exec/emscripten"
 cp "$DIST/libkaldi-dragonfly.so" "$DIST/python/kaldi_active_grammar/exec/emscripten/"
 cp "$HERE/caster_web.py" "$DIST/python/"
