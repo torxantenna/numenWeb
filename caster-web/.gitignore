@@ -2,3 +2,4 @@ dist/
 work/
 kag-wasm/work/
 node_modules/
+__pycache__/
