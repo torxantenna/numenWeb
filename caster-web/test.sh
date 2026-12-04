@@ -8,9 +8,8 @@
 #
 # Each checks what Caster heard and the keys it pressed. The Kaldi engine's
 # results are those of KAG's native Linux build, on the same recordings in the
-# same order (the results depend on what came before; see README.md):
-# "brov" isn't in the model's lexicon (see README.md), so it hears "ross", and
-# it hears espeak-ng's "dot tau com" as "dot two tau com".
+# same order (the results depend on what came before; see README.md): it
+# hears espeak-ng's "dot tau com" as "dot two tau com".
 set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
 DIST="$HERE/dist"
@@ -46,8 +45,8 @@ heard: say hello world
 keys: type hello world
 heard: sauce
 keys: key Up
-heard: arch ross char
-keys: type a | key Right | type c
+heard: arch brov char
+keys: type a | type b | type c
 heard: dot two tau com
 keys: type . | type . | key Escape | key End | type , | key Return
 heard: lease ross

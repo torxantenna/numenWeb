@@ -4,11 +4,10 @@
 #
 #   ./fetch-model.sh OUTDIR
 #
-# The download is 400 MB and the model 1 GB unzipped. Of that, G.fst (152 MB,
-# the language model the dictation graph was built from) and g2p/ (data for
-# generating pronunciations with g2p_en, which isn't available here) aren't
-# used, so they're left out. Dictation.fst (712 MB) is still far too big for a
-# web page; see README.md.
+# The download is 400 MB and the model 1 GB unzipped. G.fst (152 MB, the
+# language model the dictation graph was built from) isn't used, so it's left
+# out. g2p/ holds the NLTK data g2p_en needs, for build-lexicon.sh.
+# Dictation.fst (712 MB) is still far too big for a web page; see README.md.
 set -eu
 
 OUT="$1/model"
@@ -20,7 +19,7 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 curl --fail --location --silent --show-error -o "$tmp/model.zip" "$URL"
 echo "$CHECKSUM  $tmp/model.zip" | sha256sum -c --quiet
-unzip -q "$tmp/model.zip" -d "$tmp" -x 'kaldi_model/G.fst' 'kaldi_model/g2p/*'
+unzip -q "$tmp/model.zip" -d "$tmp" -x 'kaldi_model/G.fst'
 rm -rf "$OUT"
 mv "$tmp/kaldi_model" "$OUT"
 du -sh "$OUT"

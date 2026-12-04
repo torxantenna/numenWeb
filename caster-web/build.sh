@@ -4,7 +4,8 @@
 #   dist/libkaldi-dragonfly.so  KAG's native library, as a Pyodide side module
 #   dist/wheels/                Python packages Pyodide doesn't include
 #   dist/python/                Caster, Dragonfly and KAG (patched)
-#   dist/model/                 the Kaldi model
+#   dist/model/                 the Kaldi model, with pronunciations for
+#                               Caster's words that it lacks (build-lexicon.sh)
 #
 #   ./build.sh
 #
@@ -22,6 +23,9 @@ mkdir -p "$DIST"
 [ -d "$DIST/model" ] || "$HERE/fetch-model.sh" "$DIST"
 
 "$HERE/sources.sh" "$DIST"
+# Pronunciations for the words in Caster's grammars that the lexicon lacks, as
+# native Caster generates them on its first start.
+[ -s "$DIST/model/user_lexicon.txt" ] || "$HERE/build-lexicon.sh" "$DIST"
 # Where KAG's ffi.py looks for its library on Emscripten (see
 # patches/kag-emscripten-platform.patch).
 mkdir -p "$DIST/python/kaldi_active_grammar/exec/emscripten"
