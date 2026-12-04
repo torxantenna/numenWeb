@@ -4,7 +4,8 @@
 # 1. Caster with Dragonfly's text engine, which parses typed phrases as if they
 #    had been spoken.
 # 2. Caster with Dragonfly's Kaldi engine, recognizing test/wav/*.wav (the same
-#    phrases, synthesized with espeak-ng).
+#    phrases, synthesized with espeak-ng), with each dictation graph in
+#    dist/dictation.
 #
 # Each checks what Caster heard and the keys it pressed. The Kaldi engine's
 # results are those of KAG's native Linux build, on the same recordings in the
@@ -39,7 +40,10 @@ keys: key Left | key Right" "$(node "$HERE/test/run.mjs" "$DIST" text \
 	"numb forty two" "say hello world" "sauce" "arch brov char" "dot tau com" "lease ross" 2>/dev/null)"
 
 W="$HERE/test/wav"
-check kaldi "heard: numb forty two
+for graph in "$DIST"/dictation/Dictation-pruned-*.fst; do
+	theta="${graph##*/Dictation-pruned-}"
+	theta="${theta%.fst}"
+	check "kaldi, dictation $theta" "heard: numb forty two
 keys: type 42
 heard: say hello world
 keys: type hello world
@@ -50,6 +54,7 @@ keys: type a | type b | type c
 heard: dot two tau com
 keys: type . | type . | key Escape | key End | type , | key Return
 heard: lease ross
-keys: key Left | key Right" "$(node "$HERE/test/run.mjs" "$DIST" kaldi \
-	"$W/numb-forty-two.wav" "$W/say-hello-world.wav" "$W/sauce.wav" \
-	"$W/arch-brov-char.wav" "$W/dot-tau-com.wav" "$W/lease-ross.wav" 2>/dev/null)"
+keys: key Left | key Right" "$(DICTATION="$theta" node "$HERE/test/run.mjs" "$DIST" kaldi \
+		"$W/numb-forty-two.wav" "$W/say-hello-world.wav" "$W/sauce.wav" \
+		"$W/arch-brov-char.wav" "$W/dot-tau-com.wav" "$W/lease-ross.wav" 2>/dev/null)"
+done

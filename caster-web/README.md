@@ -45,8 +45,8 @@ On a 4-core cloud machine, in Node 22:
 | | WebAssembly | Native |
 |---|---|---|
 | Recognition | 0.40–0.56× real time | about 0.3× real time |
-| Starting the engine and Caster, with KAG's cache | 8.2 s | |
-| Memory | 1.1 GB (mostly the dictation graph) | |
+| Starting the engine and Caster, with KAG's cache | 6–7.5 s | |
+| Memory | 540–700 MB with the pruned dictation graphs, 1.1 GB with the model's own | |
 
 The WebAssembly build uses one thread and no SIMD.
 
@@ -113,14 +113,19 @@ expect it:
 
 ### The model
 
-`build-web-model.sh` puts the model files that the page would load, and the
-tests use, in `dist/web-model`:
+The model is `kaldi_model_daanzu_20211030-smalllm`, the smallest of the
+English models David Zurow (daanzu), KAG's author, released for it. Native
+Caster with the Kaldi engine uses it, or a bigger one.
 
-- **Only the files KAG reads.** KAG keeps "base" copies of its lexicon tables,
-  to rebuild the lexicon from when `user_lexicon.txt` changes. That doesn't
-  happen in the browser, so they're left out (but `words.base.txt`, which KAG
-  also reads at start-up). So are `G.fst`, the language model the dictation
-  graph was built from, and the `g2p/` data.
+`build-web-model.sh` puts the model files that the page would load, and the
+tests use, in `dist/web-model`, without the dictation graph (see below):
+
+- **Only the files KAG reads**, and the model's `LICENSE.txt` and
+  `AUTHORS.txt`. KAG keeps "base" copies of its lexicon tables, to rebuild the
+  lexicon from when `user_lexicon.txt` changes. That doesn't happen in the
+  browser, so they're left out (but `words.base.txt`, which KAG also reads at
+  start-up). So are `G.fst`, the language model the dictation graph was built
+  from, and the `g2p/` data.
 - **The acoustic model, `final.mdl`, without its training-only branch.**
   Chain models are trained with a second output (`output-xent`) that
   recognition never uses. Kaldi's `nnet3-am-copy`, built for Node from the
@@ -132,13 +137,72 @@ tests use, in `dist/web-model`:
   rebuilds the lexicon FST and tables if it's missing or out of date; it keeps
   compiled grammar rules in `cache/`, named by their content (25 files, 3 MB
   for Caster). The build starts Caster once, in Node, to fill both, so the page
-  needn't. The entries depend on files' names and contents, not their paths.
-  Starting then compiles nothing, and running changes nothing.
+  needn't. The entries depend on files' names and contents, not their paths,
+  and not on the dictation graph. Starting then compiles nothing, and running
+  changes nothing.
 
-Without the dictation graph, `dist/web-model` is 134.5 MB, or 79.7 MB as a tar
-compressed with Brotli (quality 11), as Numen's demo serves its model. The
-acoustic model is most of that: 55.5 MB with Brotli. The dictation graph,
-still the original, adds 679 MB (237 MB with gzip); see "What's left".
+`dist/web-model` is 135 MB, or 84 MB as a gzipped tar. The acoustic model is
+most of that.
+
+### Dictation
+
+Caster's rules have slots for free text, as in "say …", which types what
+follows. KAG recognizes those with the model's dictation graph,
+`Dictation.fst`: 679 MB, or 237 MB with gzip, too much to download on each
+visit. Commands don't use it; they're compiled from the lexicon, which stays
+whole. daanzu compiled it from the model's language model, `G.fst`, a trigram
+model of 136,396 words, and `build-dictation.sh` compiles smaller ones the
+same way, with KAG, from pruned copies of it, in `dist/dictation`:
+
+1. **Renormalized.** OpenGrm NGram's pruning needs a normalized model, and
+   `G.fst` isn't one: its unigram probabilities add up to 0.835, and about 1%
+   of its states fall short too. `tools/ngramrenorm.py` recomputes each
+   back-off weight so that its state's probabilities add up to 1, and scales
+   the unigrams, as SRILM's `-renorm` does; no n-gram's probability changes
+   otherwise. It also gives the start of a sentence a back-off with
+   probability e⁻⁹⁹, as OpenGrm needs every state but the unigram state to
+   back off; in `G.fst`, a sentence can only start with a word that follows
+   `<s>` in it. Compiled without pruning, the renormalized model changed one
+   recognition in 100 in a native test.
+2. **Pruned** with OpenGrm's `ngramshrink`, by relative entropy, with
+   threshold θ. Every word stays; the least informative bigrams and trigrams
+   go.
+
+| Dictation graph | Bigrams | Trigrams | Size | gzip | Word error rate, ryan | Word error rate, lessac | Memory |
+|---|---|---|---|---|---|---|---|
+| The model's own (`Dictation.fst`) | 4,275,332 | 3,906,726 | 679 MB | 237 MB | 3.2% | 1.0% | 1,130 MB |
+| Pruned, θ = 1e-7 | 1,747,072 | 673,263 | 244 MB | 83 MB | 3.2% | 2.9% | 700 MB |
+| Pruned, θ = 3e-7 | 737,137 | 223,521 | 114 MB | 38 MB | 6.1% | 4.9% | 540 MB |
+
+Every graph has the same 136,396 words. Memory is the WebAssembly heap after
+starting Caster.
+
+The word error rates are from `test/dictation.sh`, in WebAssembly: 50 everyday
+sentences after "say", synthesized with two Piper voices. Synthesized speech
+is cleaner than a person at a microphone, so expect higher error rates in use;
+what they show is how the graphs compare. The page will let the user choose
+one of the pruned graphs, and should say that dictation isn't quite native
+Caster's.
+
+### Hugging Face
+
+The page will download the model from a Hugging Face model repository,
+`kaldi_model_daanzu_20211030-smalllm-caster-web`, as Numen's demo downloads its
+model from one: the files are too big for GitHub Pages, whose sites can serve
+100 GB a month. `build-hf.sh` puts what to upload in `dist/hf`:
+
+| Path | |
+|---|---|
+| `README.md` | The model card (`huggingface/README.md`): where each file comes from, and the licences |
+| `kaldi_model_daanzu_20211030-smalllm.zip` | daanzu's release, unchanged (415 MB) |
+| `browser/kaldi_model.tar.gz` | `dist/web-model`, unpacking to `kaldi_model/` (84 MB) |
+| `browser/Dictation-pruned-3e-7.fst.gz` | A pruned dictation graph (38 MB) |
+| `browser/Dictation-pruned-1e-7.fst.gz` | A less pruned one (83 MB) |
+| `SHA256SUMS` | Checksums |
+
+The tar and gzip files are reproducible, so the same build gives the same
+checksums. A visitor downloads `kaldi_model.tar.gz` and one graph: about 120 or
+165 MB.
 
 ### Patches
 
@@ -175,15 +239,7 @@ all of them.
 
 ## What's left for a web demo
 
-- **A smaller dictation graph.** `Dictation.fst` is 679 MB (237 MB with
-  gzip), far too much to download on each visit. It's only used for the
-  free-text slots in Caster's rules (`<dictation>`, as in "say …"): commands
-  are compiled from the lexicon, which stays whole. KAG can compile a
-  dictation graph from any language model whose words are in the model's
-  lexicon (`Compiler.compile_agf_dictation_fst`), so the plan is a smaller,
-  different one. That makes dictation differ from native Caster's, so the page
-  should say so. Loading the graph is also most of the 4.4 s it takes to start
-  the engine.
+- **Uploading to Hugging Face.** `dist/hf`, as above.
 - **The microphone.** Dragonfly's recognition loop (`do_recognition`) waits for
   audio, so it would block the worker's event loop. Instead, the AudioWorklet
   can write into a SharedArrayBuffer that Python reads, waiting with
@@ -193,7 +249,9 @@ all of them.
   takes any source of audio blocks, so the rest of the engine's loop stays as
   it is. JavaScript Promise Integration would also work, but not in every
   browser.
-- **The page.** Like Numen's: download progress, a "Start listening" button,
+- **The page.** Like Numen's: the model downloaded from Hugging Face, checked
+  against `SHA256SUMS`, cached, and unpacked with `DecompressionStream`; a
+  choice of dictation graph; download progress, a "Start listening" button,
   what Caster heard, its messages (instead of the HUD), and the keys. It could
   also type into a text box on the page. Caster's application-specific rules
   could be shown by pretending a window is in front.
@@ -213,7 +271,15 @@ This builds `libkaldi-dragonfly.so` the first time (most of an hour on four
 cores, in `kag-wasm/work`), builds or downloads the Python packages, downloads
 and checks the model, fetches and patches the Python sources, adds the missing
 pronunciations (`build-lexicon.sh`, in a native virtual environment in
-`work/`), prepares `dist/web-model`, and puts everything in `dist/`.
+`work/`), builds OpenGrm NGram natively and the pruned dictation graphs
+(`build-dictation.sh`, about 10 minutes a graph), prepares `dist/web-model`,
+and puts everything in `dist/`. Then:
+
+```bash
+./build-hf.sh dist
+```
+
+writes the files for Hugging Face to `dist/hf`.
 
 ## Testing
 
@@ -223,8 +289,10 @@ pronunciations (`build-lexicon.sh`, in a native virtual environment in
 
 Runs the phrases in the table above through Caster with Dragonfly's text engine,
 which takes typed phrases, and with the Kaldi engine, which recognizes
-`test/wav/`. Both check what Caster heard and the keys it pressed. The test
-runner, `test/run.mjs`, also prints timings and Caster's messages to stderr:
+`test/wav/`, once with each dictation graph. Both check what Caster heard and
+the keys it pressed. The test runner, `test/run.mjs`, also prints timings and
+Caster's messages to stderr; `DICTATION` chooses the graph (a θ, or `full` for
+the model's own):
 
 ```bash
 node test/run.mjs dist kaldi test/wav/sauce.wav
@@ -236,6 +304,13 @@ node test/run.mjs dist text "numb forty two"
 
 `test/make-wavs.sh` regenerates the recordings with espeak-ng.
 
+```bash
+test/dictation.sh 3e-7 1e-7 full
+```
+
+measures dictation accuracy with each graph, as in the table above. It needs
+Python for Piper, and makes its audio in `work/dictation-test`.
+
 ## Files
 
 | Path | What it is |
@@ -246,9 +321,13 @@ node test/run.mjs dist text "numb forty two"
 | `sources.sh` | Fetches and patches Caster, Dragonfly and KAG's Python code |
 | `fetch-model.sh` | Downloads and checks the model |
 | `build-lexicon.sh` | Adds pronunciations for Caster's words the lexicon lacks, with native Caster |
+| `build-dictation.sh` | Builds smaller dictation graphs from the model's language model |
 | `build-web-model.sh` | Prepares the model files the page loads, with KAG's cache |
+| `build-hf.sh` | Writes the files for Hugging Face |
+| `huggingface/README.md` | The model card |
+| `tools/` | Renormalizing the language model, and compiling a dictation graph |
 | `patches/` | The patches described above |
-| `test/` | The test runner, recordings, and the script that makes them |
+| `test/` | The test runner, recordings and the script that makes them, and the dictation test |
 | `package.json` | Pyodide, for the tests |
 
 ## Licences

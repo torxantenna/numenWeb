@@ -4,9 +4,11 @@
 //   node test/run.mjs DIST kaldi FILE.wav...
 //   node test/run.mjs DIST text "PHRASE"...
 //
-// DIST is the output of build.sh; the Kaldi engine uses DIST/web-model, as the
-// page would. For each input it prints what Caster heard
-// and the keys it pressed, as xdotool-style commands:
+// DIST is the output of build.sh. The Kaldi engine uses the model files in
+// DIST/web-model, with the dictation graph DIST/dictation/Dictation-pruned-
+// $DICTATION.fst (DICTATION defaults to 3e-7) as its Dictation.fst, as the page
+// would; DICTATION=full uses the model's own, DIST/model/Dictation.fst. For each input it prints what Caster heard and the keys it pressed,
+// as xdotool-style commands:
 //
 //   heard: numb forty two
 //   keys: type 42
@@ -27,7 +29,36 @@ const mount = (host, at) => {
 mount(path.join(dist, "python"), "/python");
 mount(path.join(dist, "wheels"), "/wheels");
 if (engine === "kaldi") {
-	mount(path.join(dist, "web-model"), "/model");
+	// /model has links to the model's files, and to the chosen dictation graph.
+	// Its directories are made, not linked: KAG's file search doesn't follow
+	// links to directories. cache/ is linked, so KAG's cache stays in
+	// DIST/web-model.
+	// KAG keeps its cache in the model directory: file_cache.json, and
+	// cache/ (tmp_dir, below). If they don't exist yet (build-web-model.sh's
+	// first start), it would make them in /model, in memory; making them here
+	// first puts links to them in /model, so KAG writes them to disk. KAG
+	// treats an empty file_cache.json as out of date, and rebuilds it.
+	const modelFiles = path.join(dist, "web-model");
+	fs.mkdirSync(path.join(modelFiles, "cache"), { recursive: true });
+	if (!fs.existsSync(path.join(modelFiles, "file_cache.json"))) {
+		fs.writeFileSync(path.join(modelFiles, "file_cache.json"), "{}");
+	}
+	mount(modelFiles, "/model-files");
+	const full = process.env.DICTATION === "full";
+	mount(path.join(dist, full ? "model" : "dictation"), "/dictation");
+	const link = (src, dst) => {
+		py.FS.mkdirTree(dst);
+		for (const name of py.FS.readdir(src)) {
+			if (name === "." || name === "..") continue;
+			const s = `${src}/${name}`;
+			if (name !== "cache" && py.FS.isDir(py.FS.stat(s).mode)) link(s, `${dst}/${name}`);
+			else py.FS.symlink(s, `${dst}/${name}`);
+		}
+	};
+	link("/model-files", "/model");
+	const graph = full ? "/dictation/Dictation.fst" : `/dictation/Dictation-pruned-${process.env.DICTATION || "3e-7"}.fst`;
+	py.FS.stat(graph); // throws if it's missing
+	py.FS.symlink(graph, "/model/Dictation.fst");
 	for (const dir of new Set(inputs.map((f) => path.dirname(path.resolve(f))))) mount(dir, dir);
 }
 await py.loadPackage(["micropip", "cffi", "numpy", "six", "packaging", "regex", "future", "setuptools"],
