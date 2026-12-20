@@ -187,9 +187,11 @@ Caster's.
 ### Hugging Face
 
 The page will download the model from a Hugging Face model repository,
-`kaldi_model_daanzu_20211030-smalllm-caster-web`, as Numen's demo downloads its
-model from one: the files are too big for GitHub Pages, whose sites can serve
-100 GB a month. `build-hf.sh` puts what to upload in `dist/hf`:
+[torxantenna/kaldi_model_daanzu_20211030-smalllm-caster-web](https://huggingface.co/torxantenna/kaldi_model_daanzu_20211030-smalllm-caster-web),
+as Numen's demo downloads its model from one: the files are too big for GitHub
+Pages, whose sites can serve 100 GB a month. Its commit `b82815fc` holds the
+files built at this repository's commit `fc962f93`. `build-hf.sh` puts what to
+upload in `dist/hf`:
 
 | Path | |
 |---|---|
@@ -245,7 +247,6 @@ all of them.
 
 ## What's left for a web demo
 
-- **Uploading to Hugging Face.** `dist/hf`, as above.
 - **The microphone.** Dragonfly's recognition loop (`do_recognition`) waits for
   audio, so it would block the worker's event loop. Instead, the AudioWorklet
   can write into a SharedArrayBuffer that Python reads, waiting with
