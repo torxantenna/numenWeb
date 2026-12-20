@@ -8,8 +8,9 @@ places where they expect it:
 - **Keyboard.** Dragonfly's web keyboard (patches/dragonfly-web.patch) passes
   key events to a handler, so the page can show them.
 - **Microphone.** Dragonfly imports ``sounddevice`` (PortAudio) for its
-  microphone class. A stand-in module satisfies the import; audio is fed to
-  the engine separately.
+  microphone class. A stand-in module satisfies the import, and :func:`listen`
+  runs Dragonfly's voice activity detection and recognition loop on audio the
+  page provides instead.
 - **Threads.** Pyodide has none. KAG compiles grammars with a thread pool,
   which runs its tasks one after the other here instead. Dragonfly's text
   engine runs timers on a thread, so here it runs them the way the Kaldi engine
@@ -25,6 +26,7 @@ Usage::
     import caster_web
     engine = caster_web.start("kaldi", on_keys=..., on_print=...,
                               model_dir="/model")
+    caster_web.listen(engine, read_block)  # doesn't return
 """
 
 import concurrent.futures
@@ -130,6 +132,52 @@ def start(engine_name, on_keys, on_print, on_heard=None, caster_dir="/python/Cas
     if engine_name == "kaldi":
         engine.prepare_for_recognition()  # compile the grammars now
     return engine
+
+
+def listen(engine, read_block):
+    """
+    Runs the Kaldi engine's recognition loop, as Dragonfly does when it reads
+    the microphone, but on audio from *read_block*, until that ends.
+
+    *read_block* returns the next block of audio, 10 ms of 16 kHz 16-bit
+    mono samples (exactly 320 bytes, as Dragonfly's microphone class reads),
+    as bytes or a bytes-like object; None if there isn't one yet; or an empty
+    one when the audio has ended. It may wait a little for a block, but not much longer
+    than a block lasts: the loop also runs Dragonfly's timers.
+
+    The blocks go through Dragonfly's own voice activity detection
+    (``VADAudio.vad_collector``, with WebRTC's detector), with the engine's
+    settings, as ``KaldiEngine.connect()`` sets it up for the microphone.
+    """
+    import webrtcvad
+    from dragonfly.engines.backend_kaldi.audio import VADAudio
+
+    class PageAudio(VADAudio):
+        """Dragonfly's microphone class, reading from the page."""
+
+        def __init__(self, aggressiveness):
+            # MicAudio's __init__ would open a PortAudio stream.
+            self.vad = webrtcvad.Vad(aggressiveness)
+
+        def read(self, nowait=False):
+            block = read_block()
+            if block is None:
+                return False  # what MicAudio.read returns when it has none yet
+            block = block if isinstance(block, bytes) else bytes(block)
+            return block or None  # None: MicAudio.read's "we are done"
+
+        def reconnect(self):
+            pass
+
+    options = engine._options
+    audio = PageAudio(options["vad_aggressiveness"])
+    blocks = audio.vad_collector(
+        nowait=True,
+        start_window_ms=options["vad_padding_start_ms"],
+        end_window_ms=options["vad_padding_end_ms"],
+        complex_end_window_ms=options["vad_complex_padding_end_ms"],
+    )
+    engine.do_recognition(audio_iter=blocks)
 
 
 def key_names(events):
