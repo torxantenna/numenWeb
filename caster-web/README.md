@@ -5,8 +5,9 @@ Numen does in `../web`? This directory shows that it can. It runs Caster,
 [Dragonfly](https://github.com/dictation-toolbox/dragonfly) and Dragonfly's
 Kaldi speech recognition engine,
 [kaldi-active-grammar](https://github.com/daanzu/kaldi-active-grammar) (KAG),
-under [Pyodide](https://pyodide.org) (CPython compiled to WebAssembly). Here it
-runs in Node and recognizes WAV files; there is no page yet.
+under [Pyodide](https://pyodide.org) (CPython compiled to WebAssembly), in a
+web page that listens to the microphone (`app/`, built into `dist/site`), and
+in Node for the tests.
 
 Caster isn't really Windows-only. Its CI tests it on Linux and macOS, and on
 Linux it uses Dragonfly's Kaldi engine. What is Windows-specific is the Dragon
@@ -33,10 +34,9 @@ presses the same keys:
 The mistake is the native build's too. "dot tau com" is borderline, and what
 Kaldi hears depends on what it heard before: "dot two tau com" as the first
 utterance, or after the four before it here, but "dot tau com" right after
-"sauce" alone. That isn't
-speaker adaptation, which Dragonfly doesn't carry between utterances by default
-(`save_adaptation_state`), nor a change in which rules are active, which is the
-same each time. The likeliest cause is KAG's decoding graph, which is expanded
+"sauce" alone. That isn't speaker adaptation, which Dragonfly doesn't carry
+between utterances by default (`save_adaptation_state`), nor a change in which
+rules are active, which is the same each time. The likeliest cause is KAG's decoding graph, which is expanded
 lazily and kept between utterances, but I haven't confirmed it. Synthesized
 speech is a hard case for a model trained on people.
 
@@ -53,7 +53,7 @@ The WebAssembly build uses one thread and no SIMD.
 ## How it works
 
 ```
-Node (or, later, a Web Worker)
+A Web Worker (or Node)
 └── Pyodide 314.0.8 (Python 3.14)
     ├── caster_web.py        what a browser lacks (below), then Caster's _caster.py
     ├── Caster               unchanged, but for one patch
@@ -80,15 +80,17 @@ expect it:
   runner shows them as xdotool-style commands, like the dotool commands in
   Numen's demo.
 - **Microphone.** Dragonfly's Kaldi engine imports `sounddevice` (PortAudio)
-  for its microphone class, so a stand-in module satisfies the import. Audio is
-  passed to the engine directly; see "What's left".
+  for its microphone class, so a stand-in module satisfies the import.
+  `caster_web.listen()` runs Dragonfly's own voice activity detection
+  (`VADAudio.vad_collector`, with WebRTC's detector) and recognition loop, with
+  the engine's settings, on 10 ms blocks of audio from the page.
 - **Threads.** Pyodide has none. KAG compiles grammars on a thread pool, which
   here runs its tasks one after another. The Kaldi engine already runs
   Dragonfly's timers from its recognition loop; the text engine uses a thread,
   so here it does the same as the Kaldi engine.
 - **Other processes.** Caster starts its HUD, a separate Qt program it talks
-  to over XML-RPC. Here Caster's messages go to a handler instead, which a page
-  could show.
+  to over XML-RPC. Here Caster's messages go to a handler instead, and the page
+  shows them.
 - **pip.** Caster checks that its dependencies are installed with pip, and
   after warning that they aren't, waits 10 seconds for you to read it. Here
   they're loaded from source, so the check is skipped.
@@ -186,7 +188,7 @@ Caster's.
 
 ### Hugging Face
 
-The page will download the model from a Hugging Face model repository,
+The page downloads the model from a Hugging Face model repository,
 [torxantenna/kaldi_model_daanzu_20211030-smalllm-caster-web](https://huggingface.co/torxantenna/kaldi_model_daanzu_20211030-smalllm-caster-web),
 as Numen's demo downloads its model from one: the files are too big for GitHub
 Pages, whose sites can serve 100 GB a month. Its commit `b82815fc` holds the
@@ -245,23 +247,69 @@ now a list of rule IDs), and Dragonfly doesn't support that yet. Caster and
 Dragonfly are their master branches. `sources.sh` and `kag-wasm/build.sh` pin
 all of them.
 
-## What's left for a web demo
+### The page
 
-- **The microphone.** Dragonfly's recognition loop (`do_recognition`) waits for
-  audio, so it would block the worker's event loop. Instead, the AudioWorklet
-  can write into a SharedArrayBuffer that Python reads, waiting with
-  `Atomics.wait` when it's empty. That needs cross-origin isolation
-  (`Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` headers),
-  which Caddy can send. Dragonfly's VAD collector (`VADAudio.vad_collector`)
-  takes any source of audio blocks, so the rest of the engine's loop stays as
-  it is. JavaScript Promise Integration would also work, but not in every
-  browser.
-- **The page.** Like Numen's: the model downloaded from Hugging Face, checked
-  against `SHA256SUMS`, cached, and decompressed as above; a
-  choice of dictation graph; download progress, a "Start listening" button,
-  what Caster heard, its messages (instead of the HUD), and the keys. It could
-  also type into a text box on the page. Caster's application-specific rules
-  could be shown by pretending a window is in front.
+`build-site.sh` builds it into `dist/site`, a static site for any web server,
+from `app/`:
+
+```
+index.html          the page: a choice of dictation graph, "Start listening",
+                    what Caster heard and the keys it pressed, its messages
+├── mic-worklet.js  AudioWorklet: the microphone, resampled to 16 kHz 16-bit
+│                   mono (Numen's resampler), written to a ring buffer in a
+│                   SharedArrayBuffer
+└── worker.mjs      Web Worker: Pyodide, Caster, and Dragonfly's recognition
+                    loop, reading the ring buffer
+```
+
+The worker:
+
+1. Downloads, with one progress bar, `python.tar` (Caster, Dragonfly, KAG and
+   its library, and `caster_web.py`), the other Python packages
+   (`wheels/`), and the model's tar and the chosen dictation graph from Hugging
+   Face, pinned to a commit. `site.json` has their sizes, and the model files'
+   SHA-256 checksums, from Hugging Face's API; a model file that doesn't match
+   is refused. Pyodide and the packages it provides are on the page's own site
+   (`pyodide/`), at the versions the tests use.
+2. Keeps the model files in Cache Storage, under their pinned URLs: Hugging
+   Face tells browsers not to cache them. A return visit downloads only the
+   page's own files, which the browser caches as usual.
+3. Decompresses the model files (Brotli, as above), unpacks them into
+   `/model`, with the chosen graph as `Dictation.fst`, and starts Caster
+   (`caster_web.start`).
+4. Runs `caster_web.listen()`, which doesn't return: Dragonfly's recognition
+   loop keeps the worker's thread, so the worker can't take messages any more.
+   It reads the microphone from the ring buffer instead, waiting for a block
+   with `Atomics.wait` (up to 20 ms, so the loop runs Dragonfly's timers), and
+   posts what Caster hears, the keys it presses and its messages to the page.
+
+A SharedArrayBuffer needs the page to be cross-origin isolated: served with
+`Cross-Origin-Opener-Policy: same-origin` and
+`Cross-Origin-Embedder-Policy: require-corp`. A server that can send those
+headers should. GitHub Pages can't, so the page includes
+[coi-serviceworker](https://github.com/gzuidhof/coi-serviceworker) (MIT), a
+service worker that adds them; it reloads the page once on a first visit.
+Hugging Face's responses allow cross-origin use, as these headers require.
+
+In headless Chromium, the page starts listening about 20 s after "Start
+listening", with the files served locally, and recognizes the test recordings
+as in Node. Chromium's fake microphone plays them into a 48 kHz audio context,
+which the page resamples, so the audio isn't quite the files', and the two
+borderline recordings (above) are heard one way or the other from run to run.
+
+## What's left
+
+- **Hosting.** Publishing `dist/site`, for example on GitHub Pages from a
+  workflow or a branch.
+- **Real microphones and browsers.** It has only run in headless Chromium,
+  with a WAV file as the microphone. Firefox and Safari would decompress with
+  `DecompressionStream` instead of Google's decoder. Phones may not have the
+  memory (the worker uses about 550–700 MB, besides the downloads).
+- **Things to say.** The page lists a few commands, checked with the text
+  engine. The full list could be made from Caster's grammars at build time.
+- **Typing on the page.** The keys could also be typed into a text box.
+  Caster's application-specific rules could be shown by pretending a window is
+  in front.
 
 ## Building
 
@@ -287,7 +335,15 @@ and puts everything in `dist/`. Then:
 ./build-hf.sh dist
 ```
 
-writes the files for Hugging Face to `dist/hf`.
+writes the files for Hugging Face to `dist/hf`, and
+
+```bash
+./build-site.sh
+```
+
+builds the page into `dist/site`. To try it, serve `dist/site` with the
+headers above, or over plain HTTP on `localhost`, where coi-serviceworker adds
+them.
 
 ## Testing
 
@@ -297,8 +353,11 @@ writes the files for Hugging Face to `dist/hf`.
 
 Runs the phrases in the table above through Caster with Dragonfly's text engine,
 which takes typed phrases, and with the Kaldi engine, which recognizes
-`test/wav/`, once with each dictation graph. Both check what Caster heard and
-the keys it pressed. The test runner, `test/run.mjs`, also prints timings and
+`test/wav/`: once with each dictation graph, once as one stream through
+`caster_web.listen()`, and, if `dist/site` and `dist/hf` are built, through the
+page in headless Chromium (`test/test-browser.mjs`), which also checks that a
+reload takes the model from the cache. Each checks what Caster heard and the
+keys it pressed. The test runner, `test/run.mjs`, also prints timings and
 Caster's messages to stderr; `DICTATION` chooses the graph (a θ, or `full` for
 the model's own):
 
@@ -323,7 +382,8 @@ Python for Piper, and makes its audio in `work/dictation-test`.
 
 | Path | What it is |
 |---|---|
-| `caster_web.py` | Starts Caster under Pyodide, supplying what a browser lacks |
+| `app/` | The page, its worker and its AudioWorklet |
+| `caster_web.py` | Starts Caster under Pyodide, supplying what a browser lacks, and listens |
 | `kag-wasm/build.sh` | Builds `libkaldi-dragonfly.so`, dependencies included, at pinned revisions |
 | `build-wheels.sh` | Python packages Pyodide doesn't include, and webrtcvad built for it |
 | `sources.sh` | Fetches and patches Caster, Dragonfly and KAG's Python code |
@@ -332,11 +392,12 @@ Python for Piper, and makes its audio in `work/dictation-test`.
 | `build-dictation.sh` | Builds smaller dictation graphs from the model's language model |
 | `build-web-model.sh` | Prepares the model files the page loads, with KAG's cache |
 | `build-hf.sh` | Writes the files for Hugging Face |
+| `build-site.sh` | Builds the page into `dist/site` |
 | `huggingface/README.md` | The model card |
 | `tools/` | Renormalizing the language model, and compiling a dictation graph |
 | `patches/` | The patches described above |
-| `test/` | The test runner, recordings and the script that makes them, and the dictation test |
-| `package.json` | Pyodide, for the tests |
+| `test/` | The test runners (Node and Chromium), recordings and the script that makes them, and the dictation test |
+| `package.json` | Pyodide and coi-serviceworker |
 
 ## Licences
 

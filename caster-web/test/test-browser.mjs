@@ -1,0 +1,189 @@
+// Tests the page end to end in headless Chromium, with WAV files standing in
+// for the microphone:
+//
+//   node test/test-browser.mjs SITE HF [FILE.wav...]
+//
+// SITE is dist/site (build-site.sh), served with the headers that make it
+// cross-origin isolated, and HF is dist/hf (build-hf.sh), served under /hf/:
+// the page's requests to Hugging Face are redirected there, as Hugging Face
+// redirects them to its CDN. They're the same files, checked against the same
+// checksums. The files (by default test/wav's six) are
+// played one after another, with silence between, as the microphone.
+// Chromium plays them over and over; the test stops when the page has shown
+// as many recognitions as there are files, and prints what it shows, as
+// test.sh's other tests do:
+//
+//   heard: numb forty two
+//   keys: type 42
+//
+// Then it reloads the page and starts again, and checks that the page took the
+// model from Cache Storage instead of downloading it again.
+//
+// DICTATION chooses the dictation graph (default 3e-7). SCREENSHOT=file.png
+// saves a screenshot. VERBOSE=1 shows the page's status as it changes. Needs
+// Playwright with Chromium.
+import { createRequire } from "node:module";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require("playwright");
+
+const here = path.dirname(new URL(import.meta.url).pathname);
+const [siteArg, hfArg, ...wavArgs] = process.argv.slice(2);
+const site = path.resolve(siteArg);
+const hf = path.resolve(hfArg);
+const wavs = wavArgs.length ? wavArgs : ["numb-forty-two", "say-hello-world", "sauce", "arch-brov-char",
+	"dot-tau-com", "lease-ross"].map((n) => path.join(here, "wav", `${n}.wav`));
+const dictation = process.env.DICTATION || "3e-7";
+
+// The microphone: the files' samples (16 kHz 16-bit mono, after a 44-byte
+// header), each followed by a second of silence, as one WAV file.
+function concatWavs(files) {
+	const silence = Buffer.alloc(32000);
+	const pcm = Buffer.concat(files.flatMap((f) => [fs.readFileSync(f).subarray(44), silence]));
+	const header = Buffer.alloc(44);
+	header.write("RIFF", 0);
+	header.writeUInt32LE(36 + pcm.length, 4);
+	header.write("WAVEfmt ", 8);
+	header.writeUInt32LE(16, 16);
+	header.writeUInt16LE(1, 20); // PCM
+	header.writeUInt16LE(1, 22); // mono
+	header.writeUInt32LE(16000, 24);
+	header.writeUInt32LE(32000, 28);
+	header.writeUInt16LE(2, 32);
+	header.writeUInt16LE(16, 34);
+	header.write("data", 36);
+	header.writeUInt32LE(pcm.length, 40);
+	const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "caster-web-")), "microphone.wav");
+	fs.writeFileSync(file, Buffer.concat([header, pcm]));
+	return file;
+}
+
+const types = {
+	".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json",
+	".wasm": "application/wasm", ".zip": "application/zip",
+};
+
+function serve(dir, hfDir) {
+	const server = http.createServer((req, res) => {
+		let name = decodeURIComponent(new URL(req.url, "http://x").pathname).replace(/^\/+/, "") || "index.html";
+		let root = dir;
+		if (name.startsWith("hf/")) {
+			root = hfDir;
+			name = name.slice(3);
+		}
+		const file = path.join(root, path.normalize(name));
+		if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+			res.writeHead(404).end();
+			return;
+		}
+		res.writeHead(200, {
+			"Content-Type": types[path.extname(file)] || "application/octet-stream",
+			"Content-Length": fs.statSync(file).size,
+			"Cross-Origin-Opener-Policy": "same-origin",
+			"Cross-Origin-Embedder-Policy": "require-corp",
+			// After a redirect from another origin (Hugging Face), the page's
+			// request comes from an opaque origin.
+			"Access-Control-Allow-Origin": "*",
+		});
+		fs.createReadStream(file).pipe(res);
+	});
+	return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
+}
+
+const server = await serve(site, hf);
+const url = `http://127.0.0.1:${server.address().port}/`;
+const microphone = concatWavs(wavs);
+const browser = await chromium.launch({
+	args: [
+		"--use-fake-ui-for-media-stream",
+		"--use-fake-device-for-media-stream",
+		`--use-file-for-fake-audio-capture=${microphone}`,
+		"--autoplay-policy=no-user-gesture-required",
+	],
+});
+let closing = false;
+browser.on("disconnected", () => closing || console.error("the browser disconnected"));
+let exit = 0;
+try {
+	// No service workers: the server sends the headers coi-serviceworker would add,
+	// and Playwright can't route requests that a service worker makes.
+	const context = await browser.newContext({ permissions: ["microphone"], serviceWorkers: "block" });
+	// Requests to Hugging Face are redirected to dist/hf's copies of the files.
+	let modelRequests = 0;
+	await context.route("https://huggingface.co/**", (route) => {
+		modelRequests++;
+		const name = new URL(route.request().url()).pathname.split("/resolve/")[1]?.split("/").slice(1).join("/");
+		if (!name || !fs.existsSync(path.join(hf, name))) return route.fulfill({ status: 404 });
+		return route.fulfill({
+			status: 302,
+			headers: { "Location": `${url}hf/${name}`, "Access-Control-Allow-Origin": "*" },
+		});
+	});
+	const page = await context.newPage();
+	page.on("crash", () => console.error("the page crashed"));
+	if (process.env.VERBOSE) {
+		page.on("console", (msg) => console.error(`console: ${msg.text()}`));
+		await page.exposeFunction("reportStatus", (text) => console.error(`status: ${text}`));
+		await page.addInitScript(() => {
+			new MutationObserver(() => {
+				const el = document.getElementById("status");
+				if (el && el.textContent !== window.lastStatus) window.reportStatus(window.lastStatus = el.textContent);
+			}).observe(document, { subtree: true, childList: true, characterData: true });
+		});
+	}
+	const errors = [];
+	page.on("pageerror", (err) => errors.push(String(err)));
+	page.on("console", (msg) => {
+		if (msg.type() === "error") errors.push(msg.text());
+	});
+	await page.goto(url);
+	if (!(await page.evaluate(() => crossOriginIsolated))) throw new Error("the page isn't cross-origin isolated");
+	await page.check(`input[name=dictation][value="${dictation}"]`);
+	const t0 = Date.now();
+	await page.click("#start");
+	await page.waitForFunction(() => !document.getElementById("stop").hidden ||
+		document.getElementById("status").textContent.startsWith("Something went wrong"), null, { timeout: 600000 });
+	if (await page.$eval("#stop", (el) => el.hidden)) {
+		throw new Error("the page reported an error; Python's output:\n" + await page.$eval("#log", (el) => el.textContent));
+	}
+	console.error(`listening after ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+	await page.waitForFunction((n) => document.querySelectorAll("#feed li").length >= n, wavs.length,
+		{ timeout: 120000 });
+	await page.waitForTimeout(1500); // the last recognition's keys
+	const items = await page.$$eval("#feed li", (lis) => lis.map((li) => ({
+		heard: li.querySelector(".heard").textContent,
+		keys: [...li.querySelectorAll(".act")].map((a) => a.textContent),
+	})));
+	for (const { heard, keys } of items.slice(0, wavs.length)) {
+		console.log(`heard: ${heard}`);
+		console.log(`keys: ${keys.join(" | ")}`);
+	}
+	if (process.env.SCREENSHOT) await page.screenshot({ path: process.env.SCREENSHOT, fullPage: true });
+
+	// Again, in the same browser: the model should come from Cache Storage.
+	const before = modelRequests;
+	await page.reload();
+	await page.check(`input[name=dictation][value="${dictation}"]`);
+	await page.click("#start");
+	await page.waitForFunction(() => !document.getElementById("stop").hidden ||
+		document.getElementById("status").textContent.startsWith("Something went wrong"), null, { timeout: 600000 });
+	if (modelRequests !== before) throw new Error("after a reload, the page downloaded the model again");
+	console.error("after a reload, the page used the cached model");
+	if (errors.length) {
+		console.error("errors on the page:\n" + errors.join("\n"));
+		exit = 1;
+	}
+} catch (err) {
+	console.error(String(err.stack || err));
+	exit = 1;
+} finally {
+	closing = true;
+	await browser.close();
+	server.close();
+	fs.rmSync(path.dirname(microphone), { recursive: true, force: true });
+}
+process.exit(exit);

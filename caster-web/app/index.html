@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Try Caster</title>
+<!-- Makes the page cross-origin isolated where the server can't (GitHub
+Pages): the worker reads the microphone from a SharedArrayBuffer. -->
+<script src="coi-serviceworker.js"></script>
+<style>
+	:root {
+		color-scheme: light dark;
+		--fg: #1d1d1f; --muted: #66666c; --bg: #fafafa; --panel: #ffffff;
+		--line: #dcdce0; --accent: #2b59c3; --accent-fg: #ffffff; --warn: #9a5b00;
+		--key-bg: #eef1f8; --key-line: #c9d1e6;
+	}
+	@media (prefers-color-scheme: dark) {
+		:root {
+			--fg: #ececee; --muted: #9c9ca3; --bg: #151517; --panel: #1d1d20;
+			--line: #33333a; --accent: #8fb0ff; --accent-fg: #111216; --warn: #e5a54b;
+			--key-bg: #262b38; --key-line: #3b4458;
+		}
+	}
+	* { box-sizing: border-box; }
+	body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: var(--fg); background: var(--bg); }
+	main { max-width: 64rem; margin: 0 auto; padding: 24px 16px 48px; }
+	h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
+	h2 { font-size: 1.05rem; margin: 0 0 .5rem; }
+	p { margin: 0 0 .75rem; }
+	.lede { color: var(--muted); max-width: 46rem; }
+	a { color: var(--accent); }
+	.layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; margin-top: 20px; }
+	@media (max-width: 760px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+	.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+	fieldset { border: none; margin: 0 0 12px; padding: 0; }
+	legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
+	label { display: block; }
+	label small { color: var(--muted); }
+	.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+	button { font: inherit; padding: .55rem 1.1rem; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-fg); cursor: pointer; }
+	button.secondary { background: transparent; color: var(--accent); }
+	button:disabled { opacity: .5; cursor: default; }
+	#status { color: var(--muted); }
+	progress { width: 100%; height: 6px; margin-top: 12px; accent-color: var(--accent); }
+	#level { width: 100%; height: 4px; background: var(--line); border-radius: 2px; margin-top: 12px; overflow: hidden; }
+	#level > div { height: 100%; width: 0; background: var(--accent); transition: width 80ms linear; }
+	#feed { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column-reverse; gap: 8px; }
+	#feed li { border-top: 1px solid var(--line); padding-top: 8px; }
+	.heard { font-weight: 600; font-size: 1.1rem; }
+	.heard.nothing { font-weight: normal; color: var(--muted); font-size: 1rem; }
+	.actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+	.act { font: .85rem ui-monospace, monospace; background: var(--key-bg); border: 1px solid var(--key-line); border-radius: 5px; padding: 1px 6px; }
+	.empty { color: var(--muted); margin-top: 16px; }
+	table { width: 100%; border-collapse: collapse; margin: 6px 0 12px; font-size: .9rem; }
+	td { padding: 2px 6px 2px 0; vertical-align: top; }
+	td:first-child { font-weight: 600; }
+	td:last-child { font-family: ui-monospace, monospace; font-size: .8rem; color: var(--muted); }
+	details { margin-top: 24px; }
+	summary { cursor: pointer; font-weight: 600; }
+	pre { white-space: pre-wrap; font: .8rem ui-monospace, monospace; color: var(--muted); max-height: 12rem; overflow: auto; margin: 8px 0 0; }
+</style>
+</head>
+<body>
+<main>
+	<h1>Try Caster</h1>
+	<p class="lede"><a href="https://github.com/dictation-toolbox/Caster">Caster</a> is a voice
+	programming toolkit built on <a href="https://github.com/dictation-toolbox/dragonfly">Dragonfly</a>.
+	This page runs Caster's own code, with Dragonfly's Kaldi engine,
+	<a href="https://github.com/daanzu/kaldi-active-grammar">kaldi-active-grammar</a> and its
+	English model, entirely in your browser, compiled to WebAssembly, so your audio never leaves
+	your computer. Instead of pressing keys, it shows you what Caster would press.</p>
+
+	<div class="layout">
+		<section class="panel" aria-labelledby="listen-heading">
+			<h2 id="listen-heading">Listen</h2>
+			<fieldset id="dictation">
+				<legend>Dictation</legend>
+				<label><input type="radio" name="dictation" value="3e-7" checked>
+					Smaller download <small id="size-3e-7"></small></label>
+				<label><input type="radio" name="dictation" value="1e-7">
+					More accurate dictation <small id="size-1e-7"></small></label>
+				<small>Free text, as after “say”, uses a smaller dictation model than Caster's own,
+				which is too big to download (<a href="#about">more</a>). Commands are the same.</small>
+			</fieldset>
+			<div class="controls">
+				<button id="start">Start listening</button>
+				<button id="stop" class="secondary" hidden>Stop</button>
+				<span id="status" role="status"></span>
+			</div>
+			<progress id="progress" hidden></progress>
+			<div id="level" hidden><div></div></div>
+			<p class="empty" id="empty">What Caster hears will appear here, with the keys it
+			presses. Try “<b>numb forty two</b>”, then pause.</p>
+			<ul id="feed"></ul>
+		</section>
+
+		<section class="panel" aria-labelledby="say-heading">
+			<h2 id="say-heading">Things to say</h2>
+			<p class="lede">A few of Caster's commands. Pause after each; most can also be chained.</p>
+			<table>
+				<tr><td>arch brov char</td><td>a b c</td></tr>
+				<tr><td>numb forty two</td><td>42</td></tr>
+				<tr><td>sauce, dunce, lease, ross</td><td>Up, Down, Left, Right</td></tr>
+				<tr><td>dunce three</td><td>Down ×3</td></tr>
+				<tr><td>shock, deli, clear</td><td>Return, Delete, BackSpace</td></tr>
+				<tr><td>spark</td><td>ctrl+v</td></tr>
+				<tr><td>shift tab</td><td>shift+Tab</td></tr>
+				<tr><td>dot, comma</td><td>. ,</td></tr>
+				<tr><td>say hello world</td><td>hello world</td></tr>
+				<tr><td>gerrish hello world</td><td>helloWorld</td></tr>
+				<tr><td>tie gum hello world</td><td>HelloWorld</td></tr>
+				<tr><td>laws snake hello world</td><td>hello_world</td></tr>
+				<tr><td>yell hello world</td><td>HELLO WORLD</td></tr>
+			</table>
+			<p class="lede">See <a href="https://caster.readthedocs.io/">Caster's documentation</a>
+			for the rest.</p>
+		</section>
+	</div>
+
+	<details class="panel">
+		<summary>Caster's messages</summary>
+		<pre id="caster"></pre>
+	</details>
+	<details class="panel">
+		<summary>Python's output</summary>
+		<pre id="log"></pre>
+	</details>
+	<details class="panel" id="about">
+		<summary>How this works</summary>
+		<p>Caster, Dragonfly and kaldi-active-grammar run unchanged but for small patches, under
+		<a href="https://pyodide.org">Pyodide</a> (Python compiled to WebAssembly), with
+		kaldi-active-grammar's Kaldi library compiled to WebAssembly too. The speech model is
+		David Zurow's <code>kaldi_model_daanzu_20211030-smalllm</code>, downloaded from
+		<a id="model-link" href="#">Hugging Face</a>, where its model card says how each file was
+		made. Its dictation graph, which recognizes free text, is 679 MB, so this page uses smaller
+		ones, compiled from the same language model with fewer word sequences: dictation makes
+		somewhat more mistakes than in Caster itself. The source is
+		<a href="https://github.com/torxantenna/numenWeb/tree/main/caster-web">caster-web</a>.</p>
+	</details>
+</main>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const setStatus = (text) => { $("status").textContent = text; };
+const append = (id, text) => {
+	const el = $(id);
+	el.textContent += text + "\n";
+	el.scrollTop = el.scrollHeight;
+};
+
+const site = await (await fetch("site.json")).json();
+const files = site.model.files;
+const MB = (n) => `${Math.round(n / 1e6)} MB`;
+const base = files["kaldi_model.tar.br"].size + site.python.size + site.wheels.reduce((n, w) => n + w.size, 0);
+for (const t of ["3e-7", "1e-7"]) {
+	$(`size-${t}`).textContent = `(${MB(base + files[`Dictation-pruned-${t}.fst.br`].size)} the first time)`;
+}
+$("model-link").href = site.model.repository;
+setStatus("Downloads the speech model the first time.");
+
+if (!crossOriginIsolated) {
+	// On a first visit, coi-serviceworker reloads the page to make it
+	// cross-origin isolated, if the browser lets it.
+	$("start").disabled = true;
+	setStatus("Preparing the page…");
+	setTimeout(() => setStatus("This browser can't run the page here: it needs cross-origin isolation."),
+		"serviceWorker" in navigator && isSecureContext ? 5000 : 0);
+}
+
+// The ring buffer the AudioWorklet writes and the worker reads (see
+// mic-worklet.js).
+const RING_SAMPLES = 16000 * 8;
+const audioBuffer = typeof SharedArrayBuffer === "function" ? new SharedArrayBuffer(4 + 2 * RING_SAMPLES) : null;
+const worker = new Worker("worker.mjs", { type: "module" });
+let audio = null; // { ctx, stream }
+let ready = false;
+let lastItem = null;
+
+function onHeard(words) {
+	$("empty").hidden = true;
+	const li = document.createElement("li");
+	const p = document.createElement("div");
+	p.className = words ? "heard" : "heard nothing";
+	p.textContent = words ? words.join(" ") : "(not a command)";
+	li.append(p);
+	$("feed").append(li);
+	lastItem = li;
+}
+
+// Caster presses keys after Dragonfly reports what it heard, so they belong to
+// the last recognition.
+function onKeys(keys) {
+	if (!lastItem || keys.length === 0) return;
+	let box = lastItem.querySelector(".actions");
+	if (!box) {
+		box = document.createElement("div");
+		box.className = "actions";
+		lastItem.append(box);
+	}
+	for (const k of keys) {
+		const span = document.createElement("span");
+		span.className = "act";
+		span.textContent = k;
+		box.append(span);
+	}
+}
+
+worker.onmessage = (e) => {
+	const m = e.data;
+	switch (m.type) {
+	case "progress":
+		$("progress").hidden = false;
+		$("progress").max = m.total;
+		$("progress").value = m.loaded;
+		setStatus(`Downloading… ${MB(m.loaded)} of ${MB(m.total)}`);
+		break;
+	case "status":
+		setStatus(m.text);
+		break;
+	case "ready":
+		ready = true;
+		$("progress").hidden = true;
+		// Open the microphone only now, so nothing said while Caster was
+		// starting gets lost.
+		startAudio().then(() => {
+			setStatus("Listening. Say a command, then pause.");
+			$("stop").hidden = false;
+		}, (err) => {
+			setStatus("Couldn't use the microphone: " + err.message);
+			$("start").hidden = false;
+			$("start").disabled = false;
+		});
+		break;
+	case "heard":
+		onHeard(m.words);
+		break;
+	case "keys":
+		onKeys(m.keys);
+		break;
+	case "caster":
+		append("caster", m.text);
+		break;
+	case "log":
+		append("log", m.text);
+		break;
+	case "error":
+		append("log", m.msg);
+		setStatus("Something went wrong; see Python's output below.");
+		stopAudio();
+		break;
+	}
+};
+
+const AUDIO = { audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false } };
+
+async function startAudio() {
+	const stream = await navigator.mediaDevices.getUserMedia(AUDIO);
+	const ctx = new AudioContext();
+	await ctx.audioWorklet.addModule("mic-worklet.js");
+	const source = ctx.createMediaStreamSource(stream);
+	const node = new AudioWorkletNode(ctx, "caster-mic", { processorOptions: { audio: audioBuffer } });
+	const analyser = ctx.createAnalyser();
+	analyser.fftSize = 512;
+	source.connect(node);
+	source.connect(analyser);
+	node.connect(ctx.destination); // silent, but keeps the worklet running
+	audio = { ctx, stream };
+
+	const samples = new Float32Array(analyser.fftSize);
+	const bar = $("level").firstElementChild;
+	$("level").hidden = false;
+	(function meter() {
+		if (!audio) return;
+		analyser.getFloatTimeDomainData(samples);
+		let peak = 0;
+		for (const s of samples) peak = Math.max(peak, Math.abs(s));
+		bar.style.width = Math.min(100, peak * 200) + "%";
+		requestAnimationFrame(meter);
+	})();
+}
+
+function stopAudio() {
+	if (!audio) return;
+	audio.stream.getTracks().forEach((t) => t.stop());
+	audio.ctx.close();
+	audio = null;
+	$("level").hidden = true;
+	$("start").hidden = false;
+	$("start").disabled = false;
+	$("stop").hidden = true;
+}
+
+let started = false;
+$("start").onclick = async () => {
+	$("start").disabled = true;
+	if (ready) {
+		$("start").hidden = true;
+		try {
+			await startAudio();
+			setStatus("Listening. Say a command, then pause.");
+			$("stop").hidden = false;
+		} catch (err) {
+			setStatus("Couldn't use the microphone: " + err.message);
+			$("start").hidden = false;
+			$("start").disabled = false;
+		}
+		return;
+	}
+	// Ask for the microphone now, while the click lets the browser show its
+	// prompt, but only start listening once Caster is ready.
+	try {
+		const stream = await navigator.mediaDevices.getUserMedia(AUDIO);
+		stream.getTracks().forEach((t) => t.stop());
+	} catch (err) {
+		setStatus("Couldn't use the microphone: " + err.message);
+		$("start").disabled = false;
+		return;
+	}
+	$("start").hidden = true;
+	if (!started) {
+		started = true;
+		const dictation = document.querySelector("input[name=dictation]:checked").value;
+		$("dictation").disabled = true;
+		worker.postMessage({ type: "start", dictation, audio: audioBuffer });
+	}
+};
+$("stop").onclick = () => {
+	stopAudio();
+	setStatus("Stopped.");
+};
+</script>
+</body>
+</html>

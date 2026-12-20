@@ -9,6 +9,15 @@
 # 3. The same recordings played one after another, with silence between, through
 #    caster_web.listen(), as the page plays the microphone: Dragonfly's voice
 #    activity detection has to find the utterances.
+# 4. If dist/site (build-site.sh) and dist/hf (build-hf.sh) have been built: the
+#    page, in headless Chromium, with the recordings as its microphone and the
+#    smaller dictation graph (test/test-browser.mjs). It also checks that the
+#    page takes the model from its cache after a reload. Chromium plays the
+#    recordings into a 48 kHz audio context, which the page resamples to
+#    16 kHz, and the timing varies, so the audio isn't quite the same as the
+#    files: of the borderline two ("arch brov char" and "dot tau com"), each is
+#    heard one way or the other from run to run. So this test leaves them out.
+#    Needs Playwright with Chromium.
 #
 # Each checks what Caster heard and the keys it pressed. The Kaldi engine's
 # results are those of KAG's native Linux build, on the same recordings in the
@@ -66,3 +75,15 @@ done
 check listen "$KALDI_EXPECTED" "$(node "$HERE/test/run.mjs" "$DIST" listen \
 	"$W/numb-forty-two.wav" "$W/say-hello-world.wav" "$W/sauce.wav" \
 	"$W/arch-brov-char.wav" "$W/dot-tau-com.wav" "$W/lease-ross.wav" 2>/dev/null)"
+
+if [ -d "$DIST/site" ] && [ -d "$DIST/hf" ]; then
+	check browser "heard: numb forty two
+keys: type 42
+heard: say hello world
+keys: type hello world
+heard: sauce
+keys: key Up
+heard: lease ross
+keys: key Left | key Right" "$(DICTATION=3e-7 node "$HERE/test/test-browser.mjs" "$DIST/site" "$DIST/hf" \
+		"$W/numb-forty-two.wav" "$W/say-hello-world.wav" "$W/sauce.wav" "$W/lease-ross.wav" 2>/dev/null)"
+fi

@@ -148,7 +148,11 @@ for item in (INPUTS if MODE != "listen" else []):
         elapsed = time.time() - t
         print("%s: %.2f s of audio in %.2f s (%.2fx real time)" % (os.path.basename(item), duration, elapsed, elapsed / duration))
     else:
-        engine.mimic(item)
+        from dragonfly import MimicFailure
+        try:
+            engine.mimic(item)
+        except MimicFailure:
+            pass  # on_heard has said "(nothing)"
         engine.call_timer_callback()
     out("keys: " + " | ".join(keys))
 `);

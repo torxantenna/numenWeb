@@ -1,7 +1,8 @@
 {
   "private": true,
-  "description": "Test dependencies for the Caster proof of concept",
+  "description": "Pyodide and coi-serviceworker, for the page and the tests",
   "dependencies": {
+    "coi-serviceworker": "0.1.7",
     "pyodide": "314.0.8"
   }
 }
