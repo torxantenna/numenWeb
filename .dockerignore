@@ -2,6 +2,7 @@
 # keep build output and caches out of it.
 .git
 web/dist
+web/cache
 web/vosk-wasm/work
 **/node_modules
 numen/tmp

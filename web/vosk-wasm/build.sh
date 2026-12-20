@@ -53,8 +53,10 @@ if ! command -v emcc >/dev/null; then
 		./emsdk/emsdk activate "$EMSDK_VERSION"
 		stamp emsdk
 	fi
-	# shellcheck disable=SC1091
-	EMSDK_QUIET=1 . ./emsdk/emsdk_env.sh
+	# What emsdk_env.sh would set. Sourcing it doesn't work from dash (Debian
+	# and Ubuntu's /bin/sh), which can't tell it where it is.
+	export EMSDK="$WORKDIR/emsdk" EM_CONFIG="$WORKDIR/emsdk/.emscripten"
+	export PATH="$EMSDK:$EMSDK/upstream/emscripten:$PATH"
 fi
 echo "Using $(emcc --version | head -n 1)"
 

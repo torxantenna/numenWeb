@@ -15,7 +15,6 @@
 #   toolchain   Go, Emscripten and the C/C++ build tools
 #   dev         toolchain plus Playwright with Chromium, for the tests
 #   vosk        vosk.js and vosk.wasm (slow, but cached until vosk-wasm/ changes)
-#   model       the speech model, downloaded and compressed (cached)
 #   app         numen and the page, i.e. web/dist
 #   server      Caddy serving web/dist (the default)
 
@@ -75,16 +74,10 @@ RUN WORKDIR=/tmp/vosk-work ./vosk-wasm/build.sh /out \
 	&& rm -rf /tmp/vosk-work
 
 
-FROM toolchain AS model
-COPY web/fetch-model.sh web/compress.sh /src/web/
-RUN ./fetch-model.sh /out && ./compress.sh /out
-
-
 FROM toolchain AS app
 COPY numen/ /src/numen/
 COPY web/ /src/web/
 COPY --from=vosk /out/ /src/web/dist/
-COPY --from=model /out/ /src/web/dist/
 # The version numen reports; docker.sh passes `git describe`.
 ARG NUMEN_VERSION=web
 RUN NUMEN_VERSION="$NUMEN_VERSION" ./build.sh && ./compress.sh dist

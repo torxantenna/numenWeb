@@ -1,3 +1,4 @@
 dist/
+cache/
 vosk-wasm/work/
 node_modules/

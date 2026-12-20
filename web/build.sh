@@ -4,8 +4,9 @@
 #   ./build.sh
 #
 # It runs vosk-wasm/build.sh if dist/vosk.wasm is missing (slow, but only needed
-# once) and fetch-model.sh if dist/model.tar is missing. Set NUMEN_VERSION to
-# override the version numen reports (by default, from git describe).
+# once). Set NUMEN_VERSION to override the version numen reports (by default,
+# from git describe). The page downloads the speech model from Hugging Face
+# (see MODEL in app/numen-web.js), so it isn't part of dist.
 #
 # Then serve dist over HTTP, for example with `python3 -m http.server -d dist`,
 # and open it in a browser. To host it, see Dockerfile.
@@ -30,10 +31,6 @@ else # before Go 1.24
 	cp "$GOROOT/misc/wasm/wasm_exec.js" "$DIST/"
 fi
 
-if ! [ -e "$DIST/model.tar" ]; then
-	"$HERE/fetch-model.sh" "$DIST"
-fi
-
 # numen's default phrase files, installed at /etc/numen/phrases in the browser.
 tar -cf "$DIST/phrases.tar" -C "$HERE/../numen/phrases" $(cd "$HERE/../numen/phrases" && ls ./*.phrases)
 
@@ -44,7 +41,7 @@ cp "$HERE"/app/* "$DIST/"
 {
 	printf '{'
 	sep=
-	for f in vosk.wasm numen.wasm model.tar phrases.tar; do
+	for f in vosk.wasm numen.wasm phrases.tar; do
 		printf '%s"%s": %s' "$sep" "$f" "$(wc -c < "$DIST/$f" | tr -d ' ')"
 		sep=', '
 	done
