@@ -141,8 +141,8 @@ tests use, in `dist/web-model`, without the dictation graph (see below):
   and not on the dictation graph. Starting then compiles nothing, and running
   changes nothing.
 
-`dist/web-model` is 135 MB, or 84 MB as a gzipped tar. The acoustic model is
-most of that.
+`dist/web-model` is 135 MB, or 79 MB as a tar compressed with Brotli. The
+acoustic model is most of that.
 
 ### Dictation
 
@@ -168,11 +168,11 @@ same way, with KAG, from pruned copies of it, in `dist/dictation`:
    threshold θ. Every word stays; the least informative bigrams and trigrams
    go.
 
-| Dictation graph | Bigrams | Trigrams | Size | gzip | Word error rate, ryan | Word error rate, lessac | Memory |
+| Dictation graph | Bigrams | Trigrams | Size | With Brotli | Word error rate, ryan | Word error rate, lessac | Memory |
 |---|---|---|---|---|---|---|---|
-| The model's own (`Dictation.fst`) | 4,275,332 | 3,906,726 | 679 MB | 237 MB | 3.2% | 1.0% | 1,130 MB |
-| Pruned, θ = 1e-7 | 1,747,072 | 673,263 | 244 MB | 83 MB | 3.2% | 2.9% | 700 MB |
-| Pruned, θ = 3e-7 | 737,137 | 223,521 | 114 MB | 38 MB | 6.1% | 4.9% | 540 MB |
+| The model's own (`Dictation.fst`) | 4,275,332 | 3,906,726 | 679 MB | (237 MB with gzip) | 3.2% | 1.0% | 1,130 MB |
+| Pruned, θ = 1e-7 | 1,747,072 | 673,263 | 244 MB | 54 MB | 3.2% | 2.9% | 700 MB |
+| Pruned, θ = 3e-7 | 737,137 | 223,521 | 114 MB | 24 MB | 6.1% | 4.9% | 540 MB |
 
 Every graph has the same 136,396 words. Memory is the WebAssembly heap after
 starting Caster.
@@ -195,14 +195,20 @@ model from one: the files are too big for GitHub Pages, whose sites can serve
 |---|---|
 | `README.md` | The model card (`huggingface/README.md`): where each file comes from, and the licences |
 | `kaldi_model_daanzu_20211030-smalllm.zip` | daanzu's release, unchanged (415 MB) |
-| `browser/kaldi_model.tar.gz` | `dist/web-model`, unpacking to `kaldi_model/` (84 MB) |
-| `browser/Dictation-pruned-3e-7.fst.gz` | A pruned dictation graph (38 MB) |
-| `browser/Dictation-pruned-1e-7.fst.gz` | A less pruned one (83 MB) |
+| `browser/kaldi_model.tar.br` | `dist/web-model`, unpacking to `kaldi_model/` (79 MB) |
+| `browser/Dictation-pruned-3e-7.fst.br` | A pruned dictation graph (24 MB) |
+| `browser/Dictation-pruned-1e-7.fst.br` | A less pruned one (54 MB) |
 | `SHA256SUMS` | Checksums |
 
-The tar and gzip files are reproducible, so the same build gives the same
-checksums. A visitor downloads `kaldi_model.tar.gz` and one graph: about 120 or
-165 MB.
+`browser/`'s files are compressed with Brotli, at its highest quality: the
+dictation graphs are a third smaller than with gzip, and the tar 5%. Hugging
+Face serves files as they are, so the page decompresses them itself: with
+`DecompressionStream("brotli")` where the browser supports it (Firefox 147 and
+Safari 18.4 do; Chrome and Edge don't yet), and otherwise with Google's
+JavaScript Brotli decoder (`js/decode.js` in google/brotli, MIT licensed),
+which unpacks the 114 MB graph in about 1.3 s in Node, as fast as native
+gunzip. They're reproducible, so the same build gives the same checksums. A
+visitor downloads `kaldi_model.tar.br` and one graph: about 104 or 133 MB.
 
 ### Patches
 
@@ -250,7 +256,7 @@ all of them.
   it is. JavaScript Promise Integration would also work, but not in every
   browser.
 - **The page.** Like Numen's: the model downloaded from Hugging Face, checked
-  against `SHA256SUMS`, cached, and unpacked with `DecompressionStream`; a
+  against `SHA256SUMS`, cached, and decompressed as above; a
   choice of dictation graph; download progress, a "Start listening" button,
   what Caster heard, its messages (instead of the HUD), and the keys. It could
   also type into a text box on the page. Caster's application-specific rules
@@ -259,7 +265,8 @@ all of them.
 ## Building
 
 You need git, make, cmake, autoconf, automake, libtool, python3, gcc, curl,
-unzip, Node, and Python 3.14 (or uv, which installs it) for pyodide-build.
+unzip, brotli, Node, and Python 3.14 (or uv, which installs it) for
+pyodide-build.
 `kag-wasm/build.sh` installs Emscripten 5.0.3, the version Pyodide 314.0.8 is
 built with, unless it's already on your `PATH`.
 

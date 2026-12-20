@@ -28,11 +28,13 @@ which built these files at commit `@COMMIT@`.
 | Path | |
 |---|---|
 | `kaldi_model_daanzu_20211030-smalllm.zip` | daanzu's model, unchanged, as released with [KAG v3.0.0](https://github.com/daanzu/kaldi-active-grammar/releases/tag/v3.0.0) (SHA-256 `bc7a8268438356da22cc640f8c5b301dedfb1b00b363a8572eebfcfbf227ed3d`) |
-| `browser/kaldi_model.tar.gz` | The model files KAG reads, prepared for the browser, but for the dictation graph |
-| `browser/Dictation-pruned-*.fst.gz` | Smaller dictation graphs, made from the model's own language model, for the browser to choose from |
+| `browser/kaldi_model.tar.br` | The model files KAG reads, prepared for the browser, but for the dictation graph |
+| `browser/Dictation-pruned-*.fst.br` | Smaller dictation graphs, made from the model's own language model, for the browser to choose from |
 | `SHA256SUMS` | The files' SHA-256 checksums |
 
-## `browser/kaldi_model.tar.gz`
+`browser/`'s files are compressed with [Brotli](https://github.com/google/brotli).
+
+## `browser/kaldi_model.tar.br`
 
 It unpacks to `kaldi_model/`, a model directory as KAG expects, without
 `Dictation.fst`: the page adds the dictation graph the user chooses.
@@ -73,11 +75,11 @@ that language model:
    (relative entropy, threshold θ). Every word stays; the least informative
    bigrams and trigrams go.
 
-| Dictation graph | Bigrams | Trigrams | Size | gzip | Word error rate, ryan | Word error rate, lessac | Memory |
+| Dictation graph | Bigrams | Trigrams | Size | With Brotli | Word error rate, ryan | Word error rate, lessac | Memory |
 |---|---|---|---|---|---|---|---|
-| The model's own (`Dictation.fst`) | 4,275,332 | 3,906,726 | 679 MB | 237 MB | 3.2% | 1.0% | 1,130 MB |
-| Pruned, θ = 1e-7 | 1,747,072 | 673,263 | 244 MB | 83 MB | 3.2% | 2.9% | 700 MB |
-| Pruned, θ = 3e-7 | 737,137 | 223,521 | 114 MB | 38 MB | 6.1% | 4.9% | 540 MB |
+| The model's own (`Dictation.fst`) | 4,275,332 | 3,906,726 | 679 MB | (only in the zip) | 3.2% | 1.0% | 1,130 MB |
+| Pruned, θ = 1e-7 (`Dictation-pruned-1e-7.fst.br`) | 1,747,072 | 673,263 | 244 MB | 54 MB | 3.2% | 2.9% | 700 MB |
+| Pruned, θ = 3e-7 (`Dictation-pruned-3e-7.fst.br`) | 737,137 | 223,521 | 114 MB | 24 MB | 6.1% | 4.9% | 540 MB |
 
 Every graph has the same 136,396 words. Memory is the WebAssembly heap after
 starting Caster.
@@ -93,7 +95,7 @@ what they show is how the graphs compare.
 ## Licences and credits
 
 The model is by David Zurow, licensed under the AGPL-3.0 (`LICENSE.txt`, in
-the zip and in `browser/kaldi_model.tar.gz`), and so are these files made from
+the zip and in `browser/kaldi_model.tar.br`), and so are these files made from
 it. They were made with KAG (AGPL-3.0), Kaldi (Apache-2.0), OpenFST and
 OpenGrm NGram (Apache-2.0), and g2p_en (Apache-2.0), whose model is trained
 on the CMU Pronouncing Dictionary. The compiled grammars are Caster's
