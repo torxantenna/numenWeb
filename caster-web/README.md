@@ -9,6 +9,8 @@ under [Pyodide](https://pyodide.org) (CPython compiled to WebAssembly), in a
 web page that listens to the microphone (`app/`, built into `dist/site`), and
 in Node for the tests.
 
+The page is published at <https://torxantenna.github.io/numenWeb/>.
+
 Caster isn't really Windows-only. Its CI tests it on Linux and macOS, and on
 Linux it uses Dragonfly's Kaldi engine. What is Windows-specific is the Dragon
 and Windows Speech Recognition engines, keyboard and mouse output, window
@@ -301,12 +303,23 @@ borderline recordings (above) are heard one way or the other from run to run.
 
 `.github/workflows/caster-web-pages.yml` builds the page (`./build.sh site`) on
 each push to `main` that changes `caster-web/`, and publishes it with GitHub
-Pages, at the root of this repository's Pages site. The repository is public,
-so GitHub's standard runners are free, and a job may run for up to 6 hours.
-The slow part, KAG's library (most of an hour on the runners' four cores), and
+Pages, at the root of this repository's Pages site,
+<https://torxantenna.github.io/numenWeb/>. The repository is public, so
+GitHub's standard runners are free, and a job may run for up to 6 hours. The
+slow part, KAG's library, took 15 minutes on the runner, from scratch. It and
 the Python wheels are kept in the Actions cache, keyed on the files they're
 built from, so a run takes a few minutes unless those change or GitHub has
 evicted the cache (it drops entries unused for 7 days).
+
+The runner builds the library in a different directory, which Kaldi's
+assertions record, so the published library differs from a local build in
+those strings; the rest of the published site is identical to a local build.
+`test/test-browser.mjs`, given the page's URL, tests the published page as a
+visitor gets it, with the model from Hugging Face and coi-serviceworker:
+
+```bash
+node test/test-browser.mjs https://torxantenna.github.io/numenWeb/ test/wav/numb-forty-two.wav test/wav/sauce.wav
+```
 
 Pages has to be set to publish from GitHub Actions once, in the repository's
 settings (Settings, Pages, Source: GitHub Actions).

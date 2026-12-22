@@ -2,6 +2,7 @@
 // for the microphone:
 //
 //   node test/test-browser.mjs SITE HF [FILE.wav...]
+//   node test/test-browser.mjs URL [FILE.wav...]
 //
 // SITE is dist/site (build-site.sh), served with the headers that make it
 // cross-origin isolated, and HF is dist/hf (build-hf.sh), served under /hf/:
@@ -19,6 +20,11 @@
 // Then it reloads the page and starts again, and checks that the page took the
 // model from Cache Storage instead of downloading it again.
 //
+// Given a URL instead, it tests the page there, as published (for example
+// https://torxantenna.github.io/numenWeb/), with the model from Hugging Face
+// itself, and with coi-serviceworker making the page cross-origin isolated,
+// as it does for visitors.
+//
 // DICTATION chooses the dictation graph (default 3e-7). SCREENSHOT=file.png
 // saves a screenshot. VERBOSE=1 shows the page's status as it changes. Needs
 // Playwright with Chromium.
@@ -32,9 +38,12 @@ const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 
 const here = path.dirname(new URL(import.meta.url).pathname);
-const [siteArg, hfArg, ...wavArgs] = process.argv.slice(2);
-const site = path.resolve(siteArg);
-const hf = path.resolve(hfArg);
+const args = process.argv.slice(2);
+const remote = /^https?:\/\//.test(args[0]);
+const [siteArg, hfArg] = remote ? [args[0]] : args;
+const wavArgs = args.slice(remote ? 1 : 2);
+const site = remote ? null : path.resolve(siteArg);
+const hf = remote ? null : path.resolve(hfArg);
 const wavs = wavArgs.length ? wavArgs : ["numb-forty-two", "say-hello-world", "sauce", "arch-brov-char",
 	"dot-tau-com", "lease-ross"].map((n) => path.join(here, "wav", `${n}.wav`));
 const dictation = process.env.DICTATION || "3e-7";
@@ -94,8 +103,22 @@ function serve(dir, hfDir) {
 	return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
 }
 
-const server = await serve(site, hf);
-const url = `http://127.0.0.1:${server.address().port}/`;
+// Whether the page is cross-origin isolated, waiting up to 30 s: published,
+// coi-serviceworker reloads the page once to become so.
+async function isolated(page) {
+	for (const end = Date.now() + 30000; Date.now() < end; await new Promise((r) => setTimeout(r, 500))) {
+		try {
+			await page.waitForLoadState("load");
+			if (await page.evaluate(() => crossOriginIsolated) && await page.$("#start")) return true;
+		} catch {
+			// The page was navigating.
+		}
+	}
+	return false;
+}
+
+const server = remote ? null : await serve(site, hf);
+const url = remote ? siteArg : `http://127.0.0.1:${server.address().port}/`;
 const microphone = concatWavs(wavs);
 const browser = await chromium.launch({
 	args: [
@@ -109,20 +132,26 @@ let closing = false;
 browser.on("disconnected", () => closing || console.error("the browser disconnected"));
 let exit = 0;
 try {
-	// No service workers: the server sends the headers coi-serviceworker would add,
-	// and Playwright can't route requests that a service worker makes.
-	const context = await browser.newContext({ permissions: ["microphone"], serviceWorkers: "block" });
-	// Requests to Hugging Face are redirected to dist/hf's copies of the files.
+	// Locally, no service workers: the server sends the headers coi-serviceworker
+	// would add, and Playwright can't route requests that a service worker makes.
+	const context = await browser.newContext({ permissions: ["microphone"], serviceWorkers: remote ? "allow" : "block" });
 	let modelRequests = 0;
-	await context.route("https://huggingface.co/**", (route) => {
-		modelRequests++;
-		const name = new URL(route.request().url()).pathname.split("/resolve/")[1]?.split("/").slice(1).join("/");
-		if (!name || !fs.existsSync(path.join(hf, name))) return route.fulfill({ status: 404 });
-		return route.fulfill({
-			status: 302,
-			headers: { "Location": `${url}hf/${name}`, "Access-Control-Allow-Origin": "*" },
+	if (remote) {
+		context.on("request", (req) => {
+			if (req.url().startsWith("https://huggingface.co/")) modelRequests++;
 		});
-	});
+	} else {
+		// Requests to Hugging Face are redirected to dist/hf's copies of the files.
+		await context.route("https://huggingface.co/**", (route) => {
+			modelRequests++;
+			const name = new URL(route.request().url()).pathname.split("/resolve/")[1]?.split("/").slice(1).join("/");
+			if (!name || !fs.existsSync(path.join(hf, name))) return route.fulfill({ status: 404 });
+			return route.fulfill({
+				status: 302,
+				headers: { "Location": `${url}hf/${name}`, "Access-Control-Allow-Origin": "*" },
+			});
+		});
+	}
 	const page = await context.newPage();
 	page.on("crash", () => console.error("the page crashed"));
 	if (process.env.VERBOSE) {
@@ -141,7 +170,7 @@ try {
 		if (msg.type() === "error") errors.push(msg.text());
 	});
 	await page.goto(url);
-	if (!(await page.evaluate(() => crossOriginIsolated))) throw new Error("the page isn't cross-origin isolated");
+	if (!(await isolated(page))) throw new Error("the page isn't cross-origin isolated");
 	await page.check(`input[name=dictation][value="${dictation}"]`);
 	const t0 = Date.now();
 	await page.click("#start");
@@ -167,6 +196,7 @@ try {
 	// Again, in the same browser: the model should come from Cache Storage.
 	const before = modelRequests;
 	await page.reload();
+	if (!(await isolated(page))) throw new Error("after a reload, the page isn't cross-origin isolated");
 	await page.check(`input[name=dictation][value="${dictation}"]`);
 	await page.click("#start");
 	await page.waitForFunction(() => !document.getElementById("stop").hidden ||
@@ -183,7 +213,7 @@ try {
 } finally {
 	closing = true;
 	await browser.close();
-	server.close();
+	server?.close();
 	fs.rmSync(path.dirname(microphone), { recursive: true, force: true });
 }
 process.exit(exit);
