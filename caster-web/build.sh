@@ -15,6 +15,13 @@
 #
 # Then ./build-hf.sh dist writes the files for Hugging Face, in dist/hf.
 #
+#   ./build.sh site
+#
+# builds only what the page needs from here (the library, the wheels and the
+# Python code), then the page, in dist/site (build-site.sh). The model comes
+# from Hugging Face, so it isn't needed; this is what the GitHub Pages workflow
+# runs.
+#
 # The slow steps only run when their output is missing: kag-wasm/build.sh
 # (most of an hour on four cores) if dist/libkaldi-dragonfly.so or
 # dist/tools is, build-wheels.sh if dist/wheels is, fetch-model.sh and
@@ -24,6 +31,8 @@ set -eu
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 DIST="$HERE/dist"
+TARGET="${1:-all}"
+case "$TARGET" in all | site) ;; *) echo "usage: $0 [site]" >&2; exit 2 ;; esac
 mkdir -p "$DIST"
 
 [ -e "$DIST/libkaldi-dragonfly.so" ] && [ -e "$DIST/tools/nnet3-am-copy.js" ] ||
@@ -36,6 +45,11 @@ mkdir -p "$DIST"
 mkdir -p "$DIST/python/kaldi_active_grammar/exec/emscripten"
 cp "$DIST/libkaldi-dragonfly.so" "$DIST/python/kaldi_active_grammar/exec/emscripten/"
 cp "$HERE/caster_web.py" "$DIST/python/"
+
+if [ "$TARGET" = site ]; then
+	"$HERE/build-site.sh"
+	exit
+fi
 
 if ! [ -d "$DIST/model" ]; then
 	"$HERE/fetch-model.sh" "$DIST"

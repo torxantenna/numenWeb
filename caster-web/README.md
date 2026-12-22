@@ -297,10 +297,21 @@ as in Node. Chromium's fake microphone plays them into a 48 kHz audio context,
 which the page resamples, so the audio isn't quite the files', and the two
 borderline recordings (above) are heard one way or the other from run to run.
 
-## What's left
+### Hosting
 
-- **Hosting.** Publishing `dist/site`, for example on GitHub Pages from a
-  workflow or a branch.
+`.github/workflows/caster-web-pages.yml` builds the page (`./build.sh site`) on
+each push to `main` that changes `caster-web/`, and publishes it with GitHub
+Pages, at the root of this repository's Pages site. The repository is public,
+so GitHub's standard runners are free, and a job may run for up to 6 hours.
+The slow part, KAG's library (most of an hour on the runners' four cores), and
+the Python wheels are kept in the Actions cache, keyed on the files they're
+built from, so a run takes a few minutes unless those change or GitHub has
+evicted the cache (it drops entries unused for 7 days).
+
+Pages has to be set to publish from GitHub Actions once, in the repository's
+settings (Settings, Pages, Source: GitHub Actions).
+
+## What's left
 - **Real microphones and browsers.** It has only run in headless Chromium,
   with a WAV file as the microphone. Firefox and Safari would decompress with
   `DecompressionStream` instead of Google's decoder. Phones may not have the
@@ -343,7 +354,8 @@ writes the files for Hugging Face to `dist/hf`, and
 
 builds the page into `dist/site`. To try it, serve `dist/site` with the
 headers above, or over plain HTTP on `localhost`, where coi-serviceworker adds
-them.
+them. `./build.sh site` builds just what the page needs, then the page,
+without the model, which the page downloads from Hugging Face.
 
 ## Testing
 
@@ -393,6 +405,7 @@ Python for Piper, and makes its audio in `work/dictation-test`.
 | `build-web-model.sh` | Prepares the model files the page loads, with KAG's cache |
 | `build-hf.sh` | Writes the files for Hugging Face |
 | `build-site.sh` | Builds the page into `dist/site` |
+| `../.github/workflows/caster-web-pages.yml` | Builds the page and publishes it with GitHub Pages |
 | `huggingface/README.md` | The model card |
 | `tools/` | Renormalizing the language model, and compiling a dictation graph |
 | `patches/` | The patches described above |

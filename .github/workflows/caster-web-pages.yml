@@ -1,0 +1,84 @@
+# Builds the Caster page (caster-web) and publishes it with GitHub Pages, at
+# the root of this repository's Pages site.
+#
+# The slow part is KAG's native library (caster-web/kag-wasm/build.sh: Kaldi,
+# OpenFST, OpenBLAS and CLAPACK compiled to WebAssembly), most of an hour. It
+# and the Python wheels are cached, keyed on the files they're built from, so
+# a run only builds them again when those change, or after GitHub has evicted
+# the cache (entries unused for 7 days). The model isn't built here: the page
+# downloads it from Hugging Face.
+name: Caster page
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "caster-web/**"
+      - "web/vosk-wasm/**"
+      - ".github/workflows/caster-web-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time; a newer push doesn't cancel one in progress.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    defaults:
+      run:
+        working-directory: caster-web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: caster-web/package-lock.json
+
+      # build-wheels.sh gets Python 3.14, for pyodide-build, from uv.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y autoconf automake libtool cmake
+
+      - name: Cache KAG's library
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            caster-web/dist/libkaldi-dragonfly.so
+            caster-web/dist/tools
+          key: caster-kag-wasm-${{ hashFiles('caster-web/kag-wasm/build.sh', 'caster-web/patches/openfst-*.patch', 'web/vosk-wasm/patches/**', 'web/vosk-wasm/kaldi.mk') }}
+
+      - name: Cache the Python wheels
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: caster-web/dist/wheels
+          key: caster-wheels-${{ hashFiles('caster-web/build-wheels.sh', 'caster-web/patches/webrtcvad-*.patch') }}
+
+      - run: npm ci
+
+      - name: Build the page
+        run: ./build.sh site
+
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: caster-web/dist/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
