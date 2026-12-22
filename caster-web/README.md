@@ -271,8 +271,16 @@ The worker:
    (`wheels/`), and the model's tar and the chosen dictation graph from Hugging
    Face, pinned to a commit. `site.json` has their sizes, and the model files'
    SHA-256 checksums, from Hugging Face's API; a model file that doesn't match
-   is refused. Pyodide and the packages it provides are on the page's own site
-   (`pyodide/`), at the versions the tests use.
+   is refused. Meanwhile it loads Pyodide, at the version the tests use, and
+   the packages it provides, from Pyodide's CDN, jsDelivr, with Pyodide's lock
+   file from the page's own site: Pyodide checks each package against its
+   SHA-256 there (with the fetch's `integrity` option), so the CDN can't change
+   them unnoticed. (A copy of the lock file with numpy's checksum changed makes
+   the page stop with an error.) Pyodide itself, its WebAssembly and
+   JavaScript and the standard library, isn't checked in the browser: that's
+   trusting jsDelivr, as most pages that use Pyodide do. `build-site.sh` checks
+   that jsDelivr's files are the npm package's, and that the packages there
+   match the lock file.
 2. Keeps the model files in Cache Storage, under their pinned URLs: Hugging
    Face tells browsers not to cache them. A return visit downloads only the
    page's own files, which the browser caches as usual.
@@ -311,10 +319,16 @@ the Python wheels are kept in the Actions cache, keyed on the files they're
 built from, so a run takes a few minutes unless those change or GitHub has
 evicted the cache (it drops entries unused for 7 days).
 
-Of the published site's 28 files, two differ from a local build. KAG's library
-records the directory it was built in, in Kaldi's assertions, and the runner's
-is a different one. The webrtcvad wheel's zip records when it was made; the
-files in it are the same.
+A first visit downloads about 3.4 MB (gzipped) from GitHub Pages: the page,
+`python.tar` (3.1 MB) and the wheels. Pyodide (11 MB) comes from jsDelivr and
+the model from Hugging Face. Pages has a soft limit of 100 GB a month, about
+29,000 first visits; return visits cost little, since the browser keeps the
+files and checks them with the server, and the model is in Cache Storage.
+
+Two of the published files differ from a local build. KAG's library records
+the directory it was built in, in Kaldi's assertions, and the runner's is a
+different one. The webrtcvad wheel's zip records when it was made; the files
+in it are the same.
 `test/test-browser.mjs`, given the page's URL, tests the published page as a
 visitor gets it, with the model from Hugging Face and coi-serviceworker:
 

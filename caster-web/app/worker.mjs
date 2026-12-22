@@ -20,8 +20,6 @@
 //   { type: "log", text }                 Python's output
 //   { type: "error", msg }
 
-import { loadPyodide } from "./pyodide/pyodide.mjs";
-
 // The dictation graphs the page offers, as their files in the model repository.
 const DICTATION = {
 	"3e-7": "Dictation-pruned-3e-7.fst.br",
@@ -177,11 +175,16 @@ async function start({ dictation, audio }) {
 	for (const f of [tar, graph]) model.push(await cached(f));
 	const own = [site.python, ...site.wheels];
 	const missing = [tar, graph].filter((f, i) => !model[i]);
-	const pyodideReady = loadPyodide({
-		indexURL: new URL("pyodide/", import.meta.url).href,
+	// Pyodide and its packages come from its CDN (site.pyodide.url). The lock
+	// file comes from this site: Pyodide checks each package against its
+	// checksum there.
+	const pyodideReady = import(`${site.pyodide.url}pyodide.mjs`).then(({ loadPyodide }) => loadPyodide({
+		indexURL: site.pyodide.url,
+		packageBaseUrl: site.pyodide.url,
+		lockFileURL: new URL(site.pyodide.lockFile, import.meta.url).href,
 		stdout: (text) => post({ type: "log", text }),
 		stderr: (text) => post({ type: "log", text }),
-	});
+	}));
 	const downloads = await fetchAll([...own, ...missing]);
 	const [pythonTar, ...rest] = downloads;
 	const wheels = rest.slice(0, site.wheels.length);
@@ -196,7 +199,7 @@ async function start({ dictation, audio }) {
 
 	status("Loading Python…");
 	const py = await pyodideReady;
-	await py.loadPackage(site.pyodidePackages, { messageCallback: () => {} });
+	await py.loadPackage(site.pyodide.packages, { messageCallback: () => {} });
 	const sitePackages = py.runPython("import sysconfig; sysconfig.get_path('purelib')");
 	for (const w of wheels) py.unpackArchive(w, "wheel", { extractDir: sitePackages });
 	untarInto(py.FS, new Uint8Array(pythonTar), "/python");

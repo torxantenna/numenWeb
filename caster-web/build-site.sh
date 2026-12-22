@@ -7,7 +7,8 @@
 #   index.html, worker.mjs, mic-worklet.js   the page (app/)
 #   coi-serviceworker.js                     makes the page cross-origin isolated
 #   brotli-decode.js                         Google's Brotli decoder
-#   pyodide/                                 Pyodide and the packages it provides
+#   pyodide-lock.json                        Pyodide's lock file, with its packages'
+#                                            checksums
 #   wheels/                                  the other Python packages (dist/wheels)
 #   python.tar                               Caster, Dragonfly, KAG and caster_web.py
 #                                            (dist/python)
@@ -17,6 +18,15 @@
 # The model isn't here: the worker downloads it from Hugging Face (HF_REPO, at
 # HF_COMMIT), and site.json has its files' sizes and SHA-256 checksums, from
 # Hugging Face's API.
+#
+# Nor is Pyodide: the worker loads it, and the packages it provides, from
+# Pyodide's CDN, jsDelivr (PYODIDE_CDN). Pyodide checks each package against
+# its SHA-256 in the lock file (with the fetch's integrity option), and the
+# worker gives it this site's copy, so the CDN can't change them unnoticed.
+# Pyodide itself (pyodide.mjs, pyodide.asm.mjs, pyodide.asm.wasm and
+# python_stdlib.zip) isn't checked in the browser: that comes down to trusting
+# jsDelivr. This checks that the CDN's files are the npm package's, and that
+# the packages are there and match the lock file.
 #
 # Needs dist/python and dist/wheels (build.sh), node_modules (npm install), and
 # network access.
@@ -28,6 +38,7 @@ SITE="$DIST/site"
 HF_REPO=torxantenna/kaldi_model_daanzu_20211030-smalllm-caster-web
 HF_COMMIT=b82815fcddd5147fa97656903fe0664cfaa3d0b3
 PYODIDE_VERSION=314.0.8
+PYODIDE_CDN=https://cdn.jsdelivr.net/pyodide/v$PYODIDE_VERSION/full/
 # Google's JavaScript Brotli decoder (MIT), for browsers whose
 # DecompressionStream doesn't do Brotli.
 BROTLI_VERSION=v1.1.0
@@ -41,7 +52,7 @@ PYODIDE="$HERE/node_modules/pyodide"
 [ "$(node -p "require('$PYODIDE/package.json').version")" = "$PYODIDE_VERSION" ]
 
 rm -rf "$SITE"
-mkdir -p "$SITE/pyodide" "$SITE/wheels"
+mkdir -p "$SITE/wheels"
 cp "$HERE"/app/* "$SITE/"
 cp "$HERE/node_modules/coi-serviceworker/coi-serviceworker.js" "$SITE/"
 
@@ -49,15 +60,21 @@ curl --fail --location --silent --show-error -o "$SITE/brotli-decode.js" \
 	"https://raw.githubusercontent.com/google/brotli/$BROTLI_VERSION/js/decode.js"
 echo "$BROTLI_SHA256  $SITE/brotli-decode.js" | sha256sum -c --quiet
 
-# Pyodide, and its packages that are needed, checked against its lock file.
-for f in pyodide.mjs pyodide.asm.mjs pyodide.asm.wasm python_stdlib.zip pyodide-lock.json; do
-	cp "$PYODIDE/$f" "$SITE/pyodide/"
-done
-node - "$PYODIDE" "$SITE/pyodide" "$PYODIDE_VERSION" $PYODIDE_PACKAGES <<'EOF'
+# Pyodide's lock file, and checks of the CDN's copy of Pyodide: its files are
+# the npm package's, and the packages that are needed are there and match the
+# lock file.
+cp "$PYODIDE/pyodide-lock.json" "$SITE/"
+node - "$PYODIDE" "$PYODIDE_CDN" $PYODIDE_PACKAGES <<'EOF'
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
-const [pyodide, out, version, ...wanted] = process.argv.slice(2);
+const [pyodide, cdn, ...wanted] = process.argv.slice(2);
+const sha256 = (buf) => crypto.createHash("sha256").update(buf).digest("hex");
+const get = async (name) => {
+	const res = await fetch(cdn + name);
+	if (!res.ok) throw new Error(`${cdn}${name}: ${res.status}`);
+	return Buffer.from(await res.arrayBuffer());
+};
 const lock = JSON.parse(fs.readFileSync(path.join(pyodide, "pyodide-lock.json")));
 const names = new Set();
 const add = (n) => {
@@ -67,20 +84,16 @@ const add = (n) => {
 };
 wanted.forEach(add);
 (async () => {
-	for (const n of [...names].sort()) {
-		const { file_name, sha256 } = lock.packages[n];
-		// Pyodide keeps the packages it has downloaded next to itself.
-		let buf = fs.existsSync(path.join(pyodide, file_name)) ? fs.readFileSync(path.join(pyodide, file_name)) : null;
-		if (!buf || crypto.createHash("sha256").update(buf).digest("hex") !== sha256) {
-			const url = `https://cdn.jsdelivr.net/pyodide/v${version}/full/${file_name}`;
-			const res = await fetch(url);
-			if (!res.ok) throw new Error(`${url}: ${res.status}`);
-			buf = Buffer.from(await res.arrayBuffer());
+	for (const f of ["pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json"]) {
+		if (sha256(await get(f)) !== sha256(fs.readFileSync(path.join(pyodide, f)))) {
+			throw new Error(`${cdn}${f} isn't the npm package's`);
 		}
-		if (crypto.createHash("sha256").update(buf).digest("hex") !== sha256) throw new Error(`${file_name}: wrong checksum`);
-		fs.writeFileSync(path.join(out, file_name), buf);
 	}
-	console.log(`Pyodide packages: ${[...names].sort().join(" ")}`);
+	for (const n of [...names].sort()) {
+		const { file_name } = lock.packages[n];
+		if (sha256(await get(file_name)) !== lock.packages[n].sha256) throw new Error(`${file_name}: wrong checksum`);
+	}
+	console.log(`Pyodide packages, checked on the CDN: ${[...names].sort().join(" ")}`);
 })().catch((e) => { console.error(e.message); process.exit(1); });
 EOF
 
@@ -89,10 +102,10 @@ tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner --exclude=__pyc
 	-C "$DIST/python" -cf "$SITE/python.tar" .
 
 # site.json: the files the worker downloads.
-node - "$SITE" "$HF_REPO" "$HF_COMMIT" $PYODIDE_PACKAGES <<'EOF'
+node - "$SITE" "$HF_REPO" "$HF_COMMIT" "$PYODIDE_CDN" $PYODIDE_PACKAGES <<'EOF'
 const fs = require("fs");
 const path = require("path");
-const [site, repo, commit, ...packages] = process.argv.slice(2);
+const [site, repo, commit, cdn, ...packages] = process.argv.slice(2);
 (async () => {
 	const api = `https://huggingface.co/api/models/${repo}/tree/${commit}/browser`;
 	const res = await fetch(api);
@@ -113,7 +126,7 @@ const [site, repo, commit, ...packages] = process.argv.slice(2);
 		},
 		python: { url: "python.tar", size: size("python.tar") },
 		wheels: fs.readdirSync(path.join(site, "wheels")).sort().map((w) => ({ url: `wheels/${w}`, size: size(`wheels/${w}`) })),
-		pyodidePackages: packages,
+		pyodide: { url: cdn, lockFile: "pyodide-lock.json", packages },
 	};
 	fs.writeFileSync(path.join(site, "site.json"), JSON.stringify(config, null, "\t") + "\n");
 })().catch((e) => { console.error(e.message); process.exit(1); });
