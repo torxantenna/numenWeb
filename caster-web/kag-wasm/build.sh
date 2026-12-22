@@ -102,9 +102,21 @@ fi
 # links (including fstscript) but not the programs.
 if ! done_ openfst; then
 	rm -rf "openfst-$OPENFST_VERSION"
-	curl --fail --location --silent --show-error -o openfst.tar.gz \
-		"https://www.openfst.org/twiki/pub/FST/FstDownload/openfst-$OPENFST_VERSION.tar.gz"
-	echo "$OPENFST_SHA256  openfst.tar.gz" | sha256sum -c --quiet
+	# openfst.org refuses some clients (GitHub's runners get 403), so, as Kaldi's
+	# own build does, fall back to OpenSLR's copy (resource 2) and its mirror.
+	# Any of them has to match the checksum.
+	got=""
+	for url in "https://www.openfst.org/twiki/pub/FST/FstDownload/openfst-$OPENFST_VERSION.tar.gz" \
+		"https://www.openslr.org/resources/2/openfst-$OPENFST_VERSION.tar.gz" \
+		"https://openslr.elda.org/resources/2/openfst-$OPENFST_VERSION.tar.gz"; do
+		if curl --fail --location --silent --show-error -o openfst.tar.gz "$url" &&
+			echo "$OPENFST_SHA256  openfst.tar.gz" | sha256sum -c --quiet; then
+			got="$url"
+			break
+		fi
+	done
+	[ -n "$got" ] || { echo "Couldn't download OpenFST $OPENFST_VERSION" >&2; exit 1; }
+	echo "OpenFST from $got"
 	tar -xzf openfst.tar.gz
 	(
 		cd "openfst-$OPENFST_VERSION"
