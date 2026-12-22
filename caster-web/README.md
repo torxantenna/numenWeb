@@ -311,9 +311,10 @@ the Python wheels are kept in the Actions cache, keyed on the files they're
 built from, so a run takes a few minutes unless those change or GitHub has
 evicted the cache (it drops entries unused for 7 days).
 
-The runner builds the library in a different directory, which Kaldi's
-assertions record, so the published library differs from a local build in
-those strings; the rest of the published site is identical to a local build.
+Of the published site's 28 files, two differ from a local build. KAG's library
+records the directory it was built in, in Kaldi's assertions, and the runner's
+is a different one. The webrtcvad wheel's zip records when it was made; the
+files in it are the same.
 `test/test-browser.mjs`, given the page's URL, tests the published page as a
 visitor gets it, with the model from Hugging Face and coi-serviceworker:
 
