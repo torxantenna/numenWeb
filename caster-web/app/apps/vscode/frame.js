@@ -71,8 +71,8 @@ document.hasFocus = () => true;
 			extensionEnabledApiProposals: { "caster-web.files": ["fileSearchProvider", "textSearchProvider"] },
 		},
 		// Previews, such as Markdown's, don't work without a web address of their
-		// own for each. With this, they don't ask Microsoft's server for one.
-		webviewEndpoint: new URL("../../vscode/out/vs/workbench/contrib/webview/browser/pre", location.href).href,
+		// own for each. This says so, instead of asking Microsoft's server for one.
+		webviewEndpoint: new URL("preview", location.href).href,
 		// test/apps/vscode.mjs adds another.
 		additionalBuiltinExtensions: ["files", ...window.extraExtensions ?? []].map(uri),
 		folderUri: { scheme: "memfs", path: "/project" },
@@ -94,21 +94,59 @@ document.hasFocus = () => true;
 	};
 }
 
+// Loads VS Code's program, from where base.js says: { url, integrity }, with
+// the SHA-384 of each file here, if it's another site's.
+const { url: vscodeUrl, integrity = {} } = window.vscodeBase;
+const vscode = new URL(vscodeUrl, new URL("../../vscode/", location.href)).href;
+
 function configureLoader() {
-	const base = new URL("../../vscode/", location.href).href;
-	const paths = {};
-	for (const [name, file] of Object.entries(self.webPackagePaths)) paths[name] = `${base}node_modules/${name}/${file}`;
+	// The page that extensions start from has to come from this site.
+	const page = "vs/workbench/services/extensions/worker/webWorkerExtensionHostIframe.html";
+	const paths = { [page]: new URL(`../../vscode/out/${page}`, location.href).href };
+	for (const [name, file] of Object.entries(self.webPackagePaths)) paths[name] = `${vscode}node_modules/${name}/${file}`;
 	require.config({
-		baseUrl: `${base}out`,
+		baseUrl: `${vscode}out`,
 		paths,
 		trustedTypesPolicy: window.trustedTypes?.createPolicy("amdLoader", { createScriptURL: (url) => url }),
 	});
 }
 
+let programLoaded;
+function loadVSCode() {
+	programLoaded = Promise.all([
+		["out/vs/workbench/workbench.web.main.css"],
+		["out/vs/loader.js"],
+		["out/vs/webPackagePaths.js", configureLoader],
+		["out/vs/workbench/workbench.web.main.nls.js"],
+		["out/vs/workbench/workbench.web.main.js"],
+		["out/vs/code/browser/workbench/workbench.js"],
+	].map(([file, then]) => new Promise((resolve, reject) => {
+		const css = file.endsWith(".css");
+		const element = document.createElement(css ? "link" : "script");
+		element.crossOrigin = "anonymous";
+		if (integrity[file]) element.integrity = integrity[file];
+		element.onload = () => {
+			then?.();
+			resolve();
+		};
+		element.onerror = () => reject(new Error(`${vscode}${file} didn't load`));
+		if (css) {
+			element.dataset.name = "vs/workbench/workbench.web.main";
+			element.rel = "stylesheet";
+			element.href = vscode + file;
+		} else {
+			element.async = false; // run in this order
+			element.src = vscode + file;
+		}
+		document.head.append(element);
+	})));
+	programLoaded.catch(() => {}); // window.ready says so
+}
+
 // Opens the first file once the project is there; then it's ready. Returns VS
 // Code's commands.
-window.ready = new Promise((resolve) => {
-	window.addEventListener("load", () => require(["vs/workbench/workbench.web.main"], async ({ commands, URI }) => {
+window.ready = new Promise((resolve, reject) => {
+	window.addEventListener("load", () => programLoaded.then(() => require(["vs/workbench/workbench.web.main"], async ({ commands, URI }) => {
 		const file = URI.from({ scheme: "memfs", path: "/project/greeter.js" });
 		for (;;) {
 			try {
@@ -121,5 +159,5 @@ window.ready = new Promise((resolve) => {
 		if (innerWidth < 600) await commands.executeCommand("workbench.action.closeSidebar");
 		await commands.executeCommand("vscode.open", file);
 		resolve(commands);
-	}));
+	})).catch(reject));
 });

@@ -292,8 +292,8 @@ Not covered:
 | `zoom in [<n>]` | In a browser, VS Code leaves zooming to the browser. |
 | `zoom out [<n>]` | In a browser, VS Code leaves zooming to the browser. |
 | `snippets` | Caster goes through the File menu, whose letters have changed: it opens the settings. |
-| `markdown preview` | Its tab opens, but stays empty: VS Code only shows previews from a web address of their own. |
-| `markdown preview side` | Its tab opens, but stays empty: VS Code only shows previews from a web address of their own. |
+| `markdown preview` | Its tab opens, but without the preview: VS Code only shows those from a web address of their own. |
+| `markdown preview side` | Its tab opens, but without the preview: VS Code only shows those from a web address of their own. |
 | `open folder` | There's only the one project here. |
 | `new window` | VS Code has no window of its own here. |
 | `close window` | VS Code has no window of its own here. |

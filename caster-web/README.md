@@ -160,7 +160,8 @@ gitbash/
 └── style.css
 vscode/
 ├── frame.html   VS Code itself, in a frame
-├── frame.js     prepares the frame for it: its settings, and what a browser lacks
+├── frame.js     loads it, with its settings and what a browser lacks
+├── preview/     what it shows instead of previews
 ├── files/       a VS Code extension with the sample project, kept in memory
 ├── keys.mjs     presses Caster's keys in the frame
 ├── model.mjs    the window's title, and the keys that wait until it has loaded
@@ -196,9 +197,17 @@ Most of Caster's Git Bash commands type something and leave Return to you: say
 VS Code isn't an imitation: it's version 1.91.1, built from its open-source code
 (MIT licence) to run in a browser, as the npm package
 [vscode-web](https://www.npmjs.com/package/vscode-web). It isn't Microsoft's
-product, which adds its marketplace and more. It runs in a frame on the same site,
-without a server:
+product, which adds its marketplace and more. It runs in a frame, without a
+server:
 
+- The page loads it from npm's copy on jsDelivr, as it does Pyodide. Two small
+  files have to come from this site: the page VS Code starts its extensions from,
+  since jsDelivr serves HTML as plain text, and the worker that page starts.
+  `build-site.sh` writes them to `vscode/`, with `base.js`, which has VS Code's
+  address. It also checks that jsDelivr's files are the npm package's. The browser
+  checks the main program's against their SHA-384, but can't check those that VS
+  Code loads later, such as its workers and extensions: that's trusting jsDelivr.
+  The tests of its commands use the npm package in `node_modules`.
 - `frame.js` makes it believe it's on Windows, with a US keyboard, since those are
   the shortcuts Caster presses, whatever the visitor's computer is. It keeps VS
   Code's state in memory, so "Start again" does just that.
@@ -208,15 +217,14 @@ without a server:
   some keys, so they're pressed one after another, with 40 ms for each command.
 - The sample project has two files that use each other, one with mistakes in it,
   and one in Markdown. JavaScript's language support works, so "go to definition"
-  does too. There's no terminal, debugger or marketplace, and Markdown previews
-  stay empty, as VS Code wants a web address of their own for them.
+  does too. There's no terminal, debugger or marketplace, and no Markdown
+  previews, as VS Code wants a web address of their own for them.
 
 | | |
 |---|---|
-| Download, when VS Code is first brought to the front | 7.6 MB gzipped, as GitHub Pages sends it |
-| Until it's ready, from a local server | 1.6 s in Chromium |
+| Download, when VS Code is first brought to the front | 5.8 MB from jsDelivr, with Brotli |
+| Until it's ready | 2.5 to 3 s in Chromium, on a fast connection |
 | Memory | about 510 MB, besides Caster's |
-| Size of the site | 60 MB of its 86 MB: mostly VS Code's own extensions, which load only when needed |
 
 The worker can't take messages while it listens (see "The page"), so the page
 writes the window in front and the clipboard to a SharedArrayBuffer. Some
@@ -471,7 +479,7 @@ the model from Hugging Face. Pages has a soft limit of 100 GB a month, about
 files and checks them with the server, and the model is in Cache Storage. Git
 Bash is another 11.3 MB for those who try it, so about 8,800 of them would reach
 the limit alone. If that's ever close, its state could move to Hugging Face. VS
-Code is another 7.6 MB for those who try it.
+Code comes from jsDelivr.
 
 Some of the published files differ from a local build. KAG's library records
 the directory it was built in, in Kaldi's assertions, and the runner's is a
@@ -601,7 +609,7 @@ that includes it must offer its source, as this repository does. Caster's own
 code is LGPL-3.0, Dragonfly LGPL-3.0+, Kaldi Apache-2.0, and the model is
 AGPL-3.0 (see its `LICENSE.txt`).
 
-v86 is BSD-2-Clause, and xterm.js and vscode-web MIT; the page has their licences beside them.
+v86 is BSD-2-Clause, and xterm.js and vscode-web MIT; the site has their licences.
 v86's machine starts with SeaBIOS (LGPL-3.0) and its VGA BIOS, whose source is at
 <https://www.seabios.org/>. The Linux kernel, git and busybox in it are GPL-2.0,
 and bash, grep and readline GPL-3.0. They're Alpine Linux's builds, unchanged,

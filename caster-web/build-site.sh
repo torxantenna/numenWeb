@@ -14,7 +14,8 @@
 #   v86/, xterm/                              the PC emulator and terminal that the
 #                                            imitation Git Bash uses
 #   vm/                                      its machine (dist/vm)
-#   vscode/                                  VS Code (npm's vscode-web)
+#   vscode/                                  where VS Code is, and what it needs
+#                                            from this site
 #   python.tar                               Caster, Dragonfly, KAG and caster_web.py
 #                                            (dist/python)
 #   site.json                                what the worker downloads, with sizes
@@ -32,6 +33,10 @@
 # python_stdlib.zip) isn't checked in the browser: that comes down to trusting
 # jsDelivr. This checks that the CDN's files are the npm package's, and that
 # the packages are there and match the lock file.
+#
+# Nor is VS Code (npm's vscode-web): the page loads it from jsDelivr too. This
+# checks that jsDelivr's files are the npm package's. The browser checks the main
+# program's files against their SHA-384, but not those that VS Code loads itself.
 #
 # Needs dist/python, dist/wheels and dist/vm (build.sh), node_modules (npm install), and
 # network access.
@@ -60,8 +65,6 @@ rm -rf "$SITE"
 mkdir -p "$SITE/wheels"
 cp -r "$HERE"/app/* "$SITE/"
 cp "$HERE/node_modules/coi-serviceworker/coi-serviceworker.js" "$SITE/"
-cp -r "$HERE/node_modules/vscode-web/dist" "$SITE/vscode"
-cp "$HERE/node_modules/vscode-web/LICENSE" "$SITE/vscode/"
 mkdir "$SITE/v86" "$SITE/xterm" "$SITE/vm"
 cp "$HERE"/node_modules/v86/build/libv86.mjs "$HERE"/node_modules/v86/build/v86.wasm \
 	"$HERE"/node_modules/v86/LICENSE "$SITE/v86/"
@@ -108,6 +111,51 @@ wanted.forEach(add);
 		if (sha256(await get(file_name)) !== lock.packages[n].sha256) throw new Error(`${file_name}: wrong checksum`);
 	}
 	console.log(`Pyodide packages, checked on the CDN: ${[...names].sort().join(" ")}`);
+})().catch((e) => { console.error(e.message); process.exit(1); });
+EOF
+
+# VS Code: base.js tells frame.js where it is. The page that VS Code starts
+# extensions from has to come from this site, as jsDelivr serves HTML as text, and
+# so does the worker that page starts, which loads the real one.
+node - "$HERE/node_modules/vscode-web" "$SITE/vscode" <<'EOF'
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+const [pkg, out] = process.argv.slice(2);
+const { version } = JSON.parse(fs.readFileSync(path.join(pkg, "package.json")));
+const url = `https://cdn.jsdelivr.net/npm/vscode-web@${version}/dist/`;
+const hash = (algorithm, name) => crypto.createHash(algorithm).update(fs.readFileSync(path.join(pkg, name))).digest("base64");
+const write = (name, content) => {
+	fs.mkdirSync(path.dirname(path.join(out, name)), { recursive: true });
+	fs.writeFileSync(path.join(out, name), content);
+};
+(async () => {
+	const api = `https://data.jsdelivr.com/v1/packages/npm/vscode-web@${version}?structure=flat`;
+	const res = await fetch(api);
+	if (!res.ok) throw new Error(`${api}: ${res.status}`);
+	const theirs = new Map((await res.json()).files.map((f) => [f.name.slice(1), f.hash]));
+	const ours = fs.readdirSync(pkg, { recursive: true }).filter((f) => fs.statSync(path.join(pkg, f)).isFile());
+	for (const f of ours) if (theirs.get(f) !== hash("sha256", f)) throw new Error(`${url}: ${f} isn't the npm package's`);
+	console.log(`VS Code ${version}: jsDelivr's ${ours.length} files are the npm package's`);
+
+	const integrity = Object.fromEntries(["workbench/workbench.web.main.css", "loader.js", "webPackagePaths.js",
+		"workbench/workbench.web.main.nls.js", "workbench/workbench.web.main.js", "code/browser/workbench/workbench.js"]
+		.map((f) => [`out/vs/${f}`, `sha384-${hash("sha384", `dist/out/vs/${f}`)}`]));
+	write("base.js", `window.vscodeBase = ${JSON.stringify({ url, integrity }, null, "\t")};\n`);
+	const page = "out/vs/workbench/services/extensions/worker/webWorkerExtensionHostIframe.html";
+	write(page, fs.readFileSync(path.join(pkg, "dist", page)));
+	write("out/vs/base/worker/workerMain.js", `// Loads the worker that VS Code's extensions run in.
+globalThis.MonacoEnvironment = { baseUrl: "${url}out/" };
+// It starts the TypeScript extension's own worker from a script in a Blob, with
+// the address written with %40 for @, which jsDelivr doesn't always accept.
+globalThis.Blob = class extends Blob {
+	constructor(parts, options) {
+		super(parts?.map((p) => (typeof p === "string" ? p.replaceAll("${url.replace("@", "%40")}", "${url}") : p)), options);
+	}
+};
+importScripts("${url}out/vs/base/worker/workerMain.js");
+`);
+	write("LICENSE", fs.readFileSync(path.join(pkg, "LICENSE")));
 })().catch((e) => { console.error(e.message); process.exit(1); });
 EOF
 

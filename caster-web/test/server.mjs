@@ -10,7 +10,8 @@ const types = {
 
 // Serves directories on a free port, with the headers that make pages
 // cross-origin isolated unless isolate is false. mounts maps a path prefix, ""
-// or like "hf/", to a directory; the longest that fits is used.
+// or like "hf/", to a directory, or a file's path to a file; the longest that
+// fits is used.
 // cache lets the browser keep the files, and what it compiled them to.
 export function serve(mounts, { isolate = true, cache = false } = {}) {
 	const prefixes = Object.keys(mounts).sort((a, b) => b.length - a.length);
@@ -19,8 +20,8 @@ export function serve(mounts, { isolate = true, cache = false } = {}) {
 		if (name === "" || name.endsWith("/")) name += "index.html";
 		const prefix = prefixes.find((p) => name.startsWith(p));
 		const root = prefix === undefined ? null : path.resolve(mounts[prefix]);
-		const file = root && path.join(root, path.normalize(name.slice(prefix.length)));
-		if (!file?.startsWith(root + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+		const file = root && path.resolve(root, `./${path.normalize(name.slice(prefix.length))}`);
+		if (!(name === prefix || file?.startsWith(root + path.sep)) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
 			res.writeHead(404).end();
 			return;
 		}

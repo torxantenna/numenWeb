@@ -36,7 +36,9 @@ async function start() {
 	const { chromium } = createRequire(import.meta.url)("playwright");
 	server = await serve({
 		"": path.join(root, "app"),
+		// VS Code from npm's package itself, not jsDelivr's copy.
 		"vscode/": path.join(root, "node_modules/vscode-web/dist"),
+		"vscode/base.js": path.join(import.meta.dirname, "vscode-base.js"),
 		"probe/": path.join(import.meta.dirname, "vscode-probe"),
 	}, { cache: true });
 	// With a directory, the browser keeps VS Code's compiled code for the next
@@ -441,7 +443,7 @@ const BOOKMARKS = "Needs a bookmarks extension.";
 const SELECTION = "Needs the “Quick and Simple Text Selection” extension.";
 const WINDOW = "VS Code has no window of its own here.";
 const ZOOM = "In a browser, VS Code leaves zooming to the browser.";
-const PREVIEW = "Its tab opens, but stays empty: VS Code only shows previews from a web address of their own.";
+const PREVIEW = "Its tab opens, but without the preview: VS Code only shows those from a web address of their own.";
 const FOLDER = "There's only the one project here.";
 const NAVIGATE = "Caster takes it as “go to” and a file's name, and looks for that file.";
 

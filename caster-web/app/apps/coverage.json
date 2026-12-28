@@ -1168,12 +1168,12 @@
 		{
 			"rule": "VSCodeNonCcrRule",
 			"spec": "markdown preview",
-			"reason": "Its tab opens, but stays empty: VS Code only shows previews from a web address of their own."
+			"reason": "Its tab opens, but without the preview: VS Code only shows those from a web address of their own."
 		},
 		{
 			"rule": "VSCodeNonCcrRule",
 			"spec": "markdown preview side",
-			"reason": "Its tab opens, but stays empty: VS Code only shows previews from a web address of their own."
+			"reason": "Its tab opens, but without the preview: VS Code only shows those from a web address of their own."
 		},
 		{
 			"rule": "VSCodeNonCcrRule",

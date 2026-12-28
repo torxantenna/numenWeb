@@ -28,7 +28,8 @@
 //
 // APP=vscode brings VS Code to the front first, and checks, if "line six" and
 // "comment line" are the first two files, that line 6 became a comment. It also
-// types in it, goes to another application and back, and starts it again.
+// types in it, goes to another application and back, starts it again, and goes to a
+// definition in another file. VS Code itself comes from jsDelivr.
 //
 // Otherwise it reloads the page and starts again, and checks that the page took the
 // model from Cache Storage instead of downloading it again.
@@ -255,7 +256,18 @@ try {
 		await page.click(".v-bar button");
 		await editorReady();
 		if (/typed/.test(await code())) throw new Error("starting again kept what was typed");
-		console.error("typing, switching applications and starting again work");
+		// Its language support, in workers of its own, takes a while to know
+		// about other files.
+		for (const end = Date.now() + 40000; ;) {
+			await editor.locator(".view-lines").first().click();
+			for (const key of ["Control+Home", "Control+ArrowRight", "Control+ArrowRight", "Control+ArrowRight", "F12"]) {
+				await page.keyboard.press(key);
+			}
+			await page.waitForTimeout(1500);
+			if ((await page.textContent(".v-title")).startsWith("shout.js")) break;
+			if (Date.now() > end) throw new Error("“go to definition” doesn't find the other file");
+		}
+		console.error("typing, switching applications, starting again and “go to definition” work");
 		if (errors.length) throw new Error("errors on the page:\n" + errors.join("\n"));
 	}
 

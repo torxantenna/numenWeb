@@ -27,7 +27,7 @@ export class VSCodeView {
 		this.#frame?.remove();
 		this.model.disconnect();
 		this.root.classList.remove("full");
-		this.status.textContent = "Loading VS Code… (about 8 MB the first time)";
+		this.status.textContent = "Loading VS Code… (about 6 MB the first time)";
 		this.render();
 		const frame = document.createElement("iframe");
 		frame.title = "Visual Studio Code";
