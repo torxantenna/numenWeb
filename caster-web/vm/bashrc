@@ -1,0 +1,13 @@
+# The imitation Git Bash's prompt and window title, like Git for Windows'.
+cd /c/Users/you/project
+export GIT_MERGE_AUTOEDIT=no LESS=FRX EDITOR=vi
+__branch() {
+	local b
+	b="$(git branch --show-current 2>/dev/null)" || return
+	b="${b:-$(git rev-parse --short HEAD 2>/dev/null)}"
+	[ -f "$(git rev-parse --git-path MERGE_HEAD)" ] && b="$b|MERGING"
+	[ -f "$(git rev-parse --git-path CHERRY_PICK_HEAD)" ] && b="$b|CHERRY-PICKING"
+	printf ' (%s)' "$b"
+}
+PS1='\[\e]0;MINGW64:$PWD\a\]\n\[\e[32m\]you@pc \[\e[35m\]MINGW64 \[\e[33m\]\w\[\e[36m\]$(__branch)\[\e[0m\]\n$ '
+alias ls='ls --color=auto' grep='grep --color=auto'

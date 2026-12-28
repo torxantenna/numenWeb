@@ -421,5 +421,338 @@
 				"type l"
 			]
 		}
+	],
+	"gitbash": [
+		{
+			"rule": "GitBashRule",
+			"spec": "(git|get) base",
+			"say": "git base",
+			"keys": [
+				"type git "
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "(git|get) (initialize repository|init)",
+			"say": "git initialize repository",
+			"keys": [
+				"type git init"
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "(git|get) add",
+			"say": "git add",
+			"keys": [
+				"type git add ."
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "(git|get) add all",
+			"say": "git add all",
+			"keys": [
+				"type git add -A"
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "(git|get) commit all",
+			"say": "git commit all",
+			"keys": [
+				"type git add -A; git commit -m \"\"",
+				"key Left"
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "(git|get) status",
+			"say": "git status",
+			"keys": [
+				"type git status"
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "(git|get) commit",
+			"say": "git commit",
+			"keys": [
+				"type git commit -m \"\"",
+				"key Left"
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "(git|get) bug fix commit <n>",
+			"say": "git bug fix commit twelve",
+			"keys": [
+				"type git commit -m \"\"",
+				"key Left",
+				"type fixes #12 ",
+				"key BackSpace"
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "(git|get) reference commit <n>",
+			"say": "git reference commit twelve",
+			"keys": [
+				"type git commit -m \"\"",
+				"key Left",
+				"type refs #12 ",
+				"key BackSpace"
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "(git|get) checkout",
+			"say": "git checkout",
+			"keys": [
+				"type git checkout "
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "(git|get) branch",
+			"say": "git branch",
+			"keys": [
+				"type git branch "
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "(git|get) remote",
+			"say": "git remote",
+			"keys": [
+				"type git remote "
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "(git|get) merge",
+			"say": "git merge",
+			"keys": [
+				"type git merge "
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "(git|get) merge tool",
+			"say": "git merge tool",
+			"keys": [
+				"type git mergetool"
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "(git|get) fetch",
+			"say": "git fetch",
+			"keys": [
+				"type git fetch "
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "(git|get) push",
+			"say": "git push",
+			"keys": [
+				"type git push "
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "(git|get) pull",
+			"say": "git pull",
+			"keys": [
+				"type git pull "
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "CD up",
+			"say": "CD up",
+			"keys": [
+				"type cd .."
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "CD",
+			"say": "CD",
+			"keys": [
+				"type cd "
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "list",
+			"say": "list",
+			"keys": [
+				"type ls"
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "make directory",
+			"say": "make directory",
+			"keys": [
+				"type mkdir "
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "undo [last] commit | (git|get) reset soft head",
+			"say": "undo last commit",
+			"keys": [
+				"type git reset --soft HEAD~1"
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "(undo changes | (git|get) reset hard)",
+			"say": "undo changes",
+			"keys": [
+				"type git reset --hard"
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "stop tracking [file] | (git|get) remove",
+			"say": "stop tracking file",
+			"keys": [
+				"type git rm --cached "
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "preview remove untracked | (git|get) clean preview",
+			"say": "git clean preview",
+			"keys": [
+				"type git clean -nd"
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "remove untracked | (git|get) clean untracked",
+			"say": "remove untracked",
+			"keys": [
+				"type git clean -fd"
+			],
+			"unsayable": true
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "(git|get) visualize",
+			"reason": "Opens a window of git's own, which the imitation doesn't have."
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "(git|get) visualize file",
+			"reason": "Opens a window of git's own, which the imitation doesn't have."
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "(git|get) visualize all",
+			"reason": "Opens a window of git's own, which the imitation doesn't have."
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "(git|get) stash",
+			"say": "git stash",
+			"keys": [
+				"type git stash"
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "(git|get) stash apply [<n>]",
+			"say": "git stash apply",
+			"keys": [
+				"type git stash apply"
+			],
+			"note": "Not with a number: Caster leaves out a space, and types “git stash applystash@{2}”."
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "(git|get) stash list",
+			"say": "git stash list",
+			"keys": [
+				"type git stash list"
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "(git|get) stash branch",
+			"say": "git stash branch",
+			"keys": [
+				"type git stash branch NAME"
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "(git|get) cherry pick",
+			"say": "git cherry pick",
+			"keys": [
+				"type git cherry-pick "
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "(git|get) (abort cherry pick | cherry pick abort)",
+			"say": "git abort cherry pick",
+			"keys": [
+				"type git cherry-pick --abort"
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "(git|get) (GUI | gooey)",
+			"reason": "Opens a window of git's own, which the imitation doesn't have."
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "(git|get) blame",
+			"say": "git blame",
+			"keys": [
+				"type git blame PATH -L FIRSTLINE,LASTLINE"
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "(git|get) gooey blame",
+			"reason": "Opens a window of git's own, which the imitation doesn't have."
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "search recursive",
+			"say": "search recursive",
+			"keys": [
+				"type grep -rinH \"PATTERN\" *"
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "search recursive count",
+			"say": "search recursive count",
+			"keys": [
+				"type grep -rinH \"PATTERN\" * | wc -l"
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "search recursive file type",
+			"say": "search recursive file type",
+			"keys": [
+				"type find . -name \"*.java\" -exec grep -rinH \"PATTERN\" {} \\;"
+			]
+		},
+		{
+			"rule": "GitBashRule",
+			"spec": "to file",
+			"say": "to file",
+			"keys": [
+				"type  > FILENAME"
+			]
+		}
 	]
 }

@@ -17,7 +17,7 @@ and Windows Speech Recognition engines, keyboard and mouse output, window
 management, AutoHotkey helpers and some application rules. As in Numen's web
 demo, a page shows the keys instead of pressing them. It also presses them in an
 imitation of the application in front, so Caster's rules for that application
-can be tried: so far Chrome (see [APPS.md](APPS.md) for which commands work, and
+can be tried: so far Chrome and Git Bash (see [APPS.md](APPS.md) for which commands work, and
 which applications come next).
 
 ## Results
@@ -123,6 +123,13 @@ expect it:
   no clipboard. `caster_web.start()` takes a "desk" that supplies both (see
   below).
 
+- **Commands that say commands.** Caster's "get bug fix commit" says "get
+  commit" itself, with Dragonfly's Mimic, which unloads and reloads the grammar
+  of the recognition observers (here, the page's) in the middle of a phrase. The
+  Kaldi engine puts off both until the phrase ends, and then the unloading
+  destroyed the new copy, so the next phrase stopped the recognition loop. The
+  patch makes it destroy the old one.
+
 ### Imitation applications
 
 Caster's rules for an application are active only while its window is in front,
@@ -145,12 +152,38 @@ chrome/
 ├── sites.mjs    the made-up pages it shows; nothing comes from the network
 ├── view.mjs     draws the model, and passes it clicks and typing
 └── style.css
+gitbash/
+├── model.mjs      turns keys into what a terminal sends, and follows the title
+├── view.mjs       the terminal (xterm.js), and starting the machine
+├── vm.mjs         the machine that bash and git run in
+├── vm-worker.mjs  runs it in a worker
+└── style.css
 ```
 
 A model has no DOM, so the tests run it in Node with Caster. It imitates the
 real application's shortcuts, not Caster's intentions: Caster's "duplicate tab"
 presses alt+c to copy the address, which does nothing in Chrome, so it doesn't
 work in the imitation either.
+
+Git Bash's window is an imitation, but the bash and git in it are real. They run
+on a small 32-bit Linux, in a PC that [v86](https://github.com/copy/v86)
+emulates in WebAssembly. `vm/build-vm.sh` makes it from Alpine Linux's packages
+with a sample project (`vm/seed.sh`), starts it in Node, and saves its state, so
+the page needn't start it. The project has a changed file and a new one, a branch
+that merges cleanly (`feature`) and one that conflicts (`experiment`), and a
+remote in another directory with a commit to pull. The machine has no network.
+It has two serial ports: one is bash's terminal, and the other a shell that sets
+the clock and starts bash, and that the tests ask what a command did.
+
+| | |
+|---|---|
+| Download, when Git Bash is first brought to the front | 11.3 MB (the state is 10.9 MB, and is kept in Cache Storage) |
+| Until bash's prompt, from a local server | 1.3 s in Chromium |
+| Memory | about 250 MB, besides Caster's |
+| `git status` | about 0.1 s |
+
+Most of Caster's Git Bash commands type something and leave Return to you: say
+"shock".
 
 The worker can't take messages while it listens (see "The page"), so the page
 writes the window in front and the clipboard to a SharedArrayBuffer. Some
@@ -171,7 +204,8 @@ To add an application:
    unnoticed.
 
 Words the published model lacks can't be heard until it's built and uploaded
-again: for Chrome, "prev" and "caret" (`test/apps/unsayable.json`). KAG ignores
+again: for Chrome, "prev" and "caret", and for Git Bash, "init" and "untracked"
+(`test/apps/unsayable.json`). KAG ignores
 the phrases that have them, and the rest work. `build-lexicon.sh` enables the
 applications' rules, so the next build will have them. A rule that isn't in the
 model's cache is compiled when the page starts; for Chrome's that took about
@@ -380,20 +414,23 @@ Pages, at the root of this repository's Pages site,
 <https://torxantenna.github.io/numenWeb/>. The repository is public, so
 GitHub's standard runners are free, and a job may run for up to 6 hours. The
 slow part, KAG's library, took 15 minutes on the runner, from scratch. It and
-the Python wheels are kept in the Actions cache, keyed on the files they're
-built from, so a run takes a few minutes unless those change or GitHub has
+the Python wheels are kept in the Actions cache, with the imitation Git Bash's
+machine, keyed on the files they're built from, so a run takes a few minutes unless those change or GitHub has
 evicted the cache (it drops entries unused for 7 days).
 
 A first visit downloads about 3.4 MB (gzipped) from GitHub Pages: the page,
 `python.tar` (3.1 MB) and the wheels. Pyodide (11 MB) comes from jsDelivr and
 the model from Hugging Face. Pages has a soft limit of 100 GB a month, about
 29,000 first visits; return visits cost little, since the browser keeps the
-files and checks them with the server, and the model is in Cache Storage.
+files and checks them with the server, and the model is in Cache Storage. Git
+Bash is another 11.3 MB for those who try it, so about 8,800 of them would reach
+the limit alone. If that's ever close, its state could move to Hugging Face.
 
-Two of the published files differ from a local build. KAG's library records
+Some of the published files differ from a local build. KAG's library records
 the directory it was built in, in Kaldi's assertions, and the runner's is a
 different one. The webrtcvad wheel's zip records when it was made; the files
-in it are the same.
+in it are the same. The imitation Git Bash's machine has the versions Alpine had
+when it was built, listed in `vm/packages.txt`.
 `test/test-browser.mjs`, given the page's URL, tests the published page as a
 visitor gets it, with the model from Hugging Face and coi-serviceworker:
 
@@ -432,7 +469,8 @@ cores, in `kag-wasm/work`), builds or downloads the Python packages, downloads
 and checks the model, fetches and patches the Python sources, adds the missing
 pronunciations (`build-lexicon.sh`, in a native virtual environment in
 `work/`), builds OpenGrm NGram natively and the pruned dictation graphs
-(`build-dictation.sh`, about 10 minutes a graph), prepares `dist/web-model`,
+(`build-dictation.sh`, about 10 minutes a graph), builds the imitation Git
+Bash's machine (`vm/build-vm.sh`, about two minutes), prepares `dist/web-model`,
 and puts everything in `dist/`. Then:
 
 ```bash
@@ -465,7 +503,7 @@ page in headless Chromium (`test/test-browser.mjs`), which also checks that a
 reload takes the model from the cache. Each checks what Caster heard and the
 keys it pressed. The test runner, `test/run.mjs`, also prints timings and
 Caster's messages to stderr; `DICTATION` chooses the graph (a θ, or `full` for
-the model's own), and `APP=chrome` puts that application in front:
+the model's own), and `APP=chrome` or `APP=gitbash` puts that application in front:
 
 ```bash
 node test/run.mjs dist kaldi test/wav/sauce.wav
@@ -490,6 +528,7 @@ Python for Piper, and makes its audio in `work/dictation-test`.
 |---|---|
 | `app/` | The page, its worker and its AudioWorklet |
 | `app/apps/` | The imitation applications |
+| `vm/` | Builds the machine that the imitation Git Bash runs in |
 | `APPS.md` | Which applications there are, and which of their commands work |
 | `caster_web.py` | Starts Caster under Pyodide, supplying what a browser lacks, and listens |
 | `kag-wasm/build.sh` | Builds `libkaldi-dragonfly.so`, dependencies included, at pinned revisions |
@@ -506,7 +545,7 @@ Python for Piper, and makes its audio in `work/dictation-test`.
 | `tools/` | Renormalizing the language model, and compiling a dictation graph |
 | `patches/` | The patches described above |
 | `test/` | The test runners (Node and Chromium), recordings and the script that makes them, the checks of the applications' commands (`apps/`, `coverage.mjs`), and the dictation test |
-| `package.json` | Pyodide and coi-serviceworker |
+| `package.json` | Pyodide, coi-serviceworker, v86 and xterm.js |
 
 ## Licences
 
@@ -514,3 +553,11 @@ KAG is AGPL-3.0, and so is its Kaldi fork's `src/dragonfly`. A public demo
 that includes it must offer its source, as this repository does. Caster's own
 code is LGPL-3.0, Dragonfly LGPL-3.0+, Kaldi Apache-2.0, and the model is
 AGPL-3.0 (see its `LICENSE.txt`).
+
+v86 is BSD-2-Clause and xterm.js MIT; the page has their licences beside them.
+v86's machine starts with SeaBIOS (LGPL-3.0) and its VGA BIOS, whose source is at
+<https://www.seabios.org/>. The Linux kernel, git and busybox in it are GPL-2.0,
+and bash, grep and readline GPL-3.0. They're Alpine Linux's builds, unchanged,
+in the versions that `vm/packages.txt` on the site lists; Alpine has the recipes,
+patches and links to the sources, at
+<https://github.com/alpinelinux/aports/tree/3.25-stable>.

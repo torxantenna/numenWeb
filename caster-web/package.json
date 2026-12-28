@@ -1,8 +1,12 @@
 {
   "private": true,
-  "description": "Pyodide and coi-serviceworker, for the page and the tests",
+  "description": "Pyodide, coi-serviceworker, v86 and xterm.js, for the page and the tests",
   "dependencies": {
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/headless": "6.0.0",
+    "@xterm/xterm": "6.0.0",
     "coi-serviceworker": "0.1.7",
-    "pyodide": "314.0.8"
+    "pyodide": "314.0.8",
+    "v86": "0.5.530"
   }
 }

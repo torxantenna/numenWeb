@@ -1,0 +1,48 @@
+#!/bin/busybox sh
+# The imitation Git Bash's first process. The first serial port is bash's
+# terminal. The second is for the page and the tests: a shell with no prompt,
+# which starts bash (go) once the machine has been restored from its saved
+# state.
+/bin/busybox mkdir -p /proc /sys /dev /tmp /run /usr/bin /usr/sbin /sbin
+/bin/busybox mount -t proc proc /proc
+/bin/busybox mount -t sysfs sys /sys
+/bin/busybox mount -t devtmpfs dev /dev
+/bin/busybox --install -s
+hostname pc
+export HOME=/c/Users/you PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin TERM=xterm-256color
+mkdir -p /usr/local/bin
+mkfifo /run/go
+
+cat > /usr/local/bin/go <<'END'
+#!/bin/sh
+# go SECONDS ROWS COLUMNS: sets the clock and the terminal's size, and starts bash
+date -s "@$1" >/dev/null
+stty -F /dev/ttyS0 sane rows "$2" cols "$3"
+echo > /run/go
+END
+for tool in gitk git-gui; do
+	cat > /usr/local/bin/$tool <<END
+#!/bin/sh
+echo "$tool opens a window, which this imitation doesn't have." >&2
+exit 1
+END
+done
+chmod +x /usr/local/bin/*
+
+/seed.sh
+# Read what bash and git need into memory, and leave them there.
+(cd $HOME/project && bash --rcfile /etc/bashrc-git -ic 'git status; git log -1; git stash list' >/dev/null 2>&1)
+
+exec 3<>/dev/ttyS1 # held open, to keep its settings
+stty -F /dev/ttyS1 raw -echo
+# Read as a script and written through a pipe, so that neither sh nor git takes
+# it for a terminal.
+sh /dev/ttyS1 2>&1 | cat > /dev/ttyS1 &
+echo READY > /dev/ttyS1
+
+read -r _ < /run/go
+while :; do
+	# Opened by the new session, the terminal is the one it controls.
+	setsid sh -c 'exec bash --rcfile /etc/bashrc-git -i </dev/ttyS0 >/dev/ttyS0 2>&1'
+	sleep 1 # after "exit", another
+done

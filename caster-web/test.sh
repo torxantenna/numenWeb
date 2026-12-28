@@ -3,8 +3,8 @@
 #
 # 1. Caster with Dragonfly's text engine, which parses typed phrases as if they
 #    had been spoken.
-#    Then the same with the imitation of Chrome in front, whose commands are
-#    only active there, and test/coverage.mjs, which checks what each command
+#    Then the same with the imitations of Chrome and Git Bash in front, whose
+#    commands are only active there, and test/coverage.mjs, which checks what each command
 #    does in the imitation applications, and that APPS.md is up to date.
 # 2. Caster with Dragonfly's Kaldi engine, recognizing test/wav/*.wav (the same
 #    phrases, synthesized with espeak-ng), with each dictation graph in
@@ -20,6 +20,7 @@
 #    16 kHz, and the timing varies, so the audio isn't quite the same as the
 #    files: of the borderline two ("arch brov char" and "dot tau com"), each is
 #    heard one way or the other from run to run. So this test leaves them out.
+#    Then with the imitation of Git Bash in front.
 #    Needs Playwright with Chromium.
 #
 # Each checks what Caster heard and the keys it pressed. The Kaldi engine's
@@ -64,6 +65,11 @@ keys: key ctrl+t | key ctrl+t | key ctrl+t
 heard: sauce
 keys: key Up" "$(APP=chrome node "$HERE/test/run.mjs" "$DIST" text "new tab three" "sauce" 2>/dev/null)"
 
+check "git bash" "heard: get bug fix commit twelve
+keys: type git commit -m \"\" | key Left | type fixes #12  | key BackSpace
+heard: (nothing)
+keys: " "$(APP=gitbash node "$HERE/test/run.mjs" "$DIST" text "get bug fix commit twelve" "new tab" 2>/dev/null)"
+
 check coverage "" "$(node "$HERE/test/coverage.mjs" "$DIST" --check 2>&1 >/dev/null)"
 
 W="$HERE/test/wav"
@@ -95,6 +101,17 @@ heard: google that
 keys: key ctrl+c | key ctrl+t | key ctrl+v | key Return" "$(APP=chrome node "$HERE/test/run.mjs" "$DIST" kaldi \
 	"$W/numb-forty-two.wav" "$W/new-tab.wav" "$W/google-that.wav" 2>/dev/null)"
 
+# "get bug fix commit" says another command itself, with Dragonfly's Mimic, which
+# used to stop the Kaldi engine at the next phrase (see
+# patches/dragonfly-web.patch).
+check "kaldi, git bash" "heard: get status
+keys: type git status
+heard: get bug fix commit twelve
+keys: type git commit -m \"\" | key Left | type fixes #12  | key BackSpace
+heard: shock
+keys: key Return" "$(APP=gitbash node "$HERE/test/run.mjs" "$DIST" kaldi \
+	"$W/get-status.wav" "$W/get-bug-fix-commit-twelve.wav" "$W/shock.wav" 2>/dev/null)"
+
 check listen "$KALDI_EXPECTED" "$(node "$HERE/test/run.mjs" "$DIST" listen \
 	"$W/numb-forty-two.wav" "$W/say-hello-world.wav" "$W/sauce.wav" \
 	"$W/arch-brov-char.wav" "$W/dot-tau-com.wav" "$W/lease-ross.wav" 2>/dev/null)"
@@ -112,4 +129,14 @@ heard: new tab
 keys: key ctrl+t" "$(DICTATION=3e-7 node "$HERE/test/test-browser.mjs" "$DIST/site" "$DIST/hf" \
 		"$W/numb-forty-two.wav" "$W/say-hello-world.wav" "$W/sauce.wav" "$W/lease-ross.wav" \
 		"$W/new-tab.wav" 2>/dev/null)"
+
+	check "browser, git bash" "heard: get status
+keys: type git status
+heard: shock
+keys: key Return
+heard: get bug fix commit twelve
+keys: type git commit -m \"\" | key Left | type fixes #12  | key BackSpace
+heard: numb forty two
+keys: type 42" "$(APP=gitbash DICTATION=3e-7 node "$HERE/test/test-browser.mjs" "$DIST/site" "$DIST/hf" \
+		"$W/get-status.wav" "$W/shock.wav" "$W/get-bug-fix-commit-twelve.wav" "$W/numb-forty-two.wav" 2>/dev/null)"
 fi

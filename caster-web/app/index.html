@@ -8,6 +8,8 @@
 Pages): the worker reads the microphone from a SharedArrayBuffer. -->
 <script src="coi-serviceworker.js"></script>
 <link rel="stylesheet" href="apps/chrome/style.css">
+<link rel="stylesheet" href="xterm/xterm.css">
+<link rel="stylesheet" href="apps/gitbash/style.css">
 <style>
 	:root {
 		color-scheme: light dark;
@@ -168,7 +170,11 @@ Pages): the worker reads the microphone from a SharedArrayBuffer. -->
 		somewhat more mistakes than in Caster itself.</p>
 		<p>Caster has rules for particular applications, which are active only while that application
 		is in front. The applications here are imitations: they load no real web pages, and aren't
-		made or endorsed by the makers of the real ones.
+		made or endorsed by the makers of the real ones. Behind Git Bash's window are the real bash
+		and git, on Linux, in a virtual machine that <a href="https://github.com/copy/v86">v86</a>
+		runs in the page. It has no network, and forgets everything when the page is closed. Its programs are
+		<a href="vm/packages.txt">Alpine Linux's</a>, whose
+		<a href="https://github.com/alpinelinux/aports/tree/3.25-stable">sources</a> are public.
 		<a href="https://github.com/torxantenna/numenWeb/blob/main/caster-web/APPS.md">This list</a>
 		says which commands work in them. The source is
 		<a href="https://github.com/torxantenna/numenWeb/tree/main/caster-web">caster-web</a>.</p>
@@ -178,6 +184,7 @@ Pages): the worker reads the microphone from a SharedArrayBuffer. -->
 import { Desktop } from "./apps/desktop.mjs";
 import { DESK_BYTES, DeskWriter } from "./apps/desk.mjs";
 import { ChromeView } from "./apps/chrome/view.mjs";
+import { GitBashView } from "./apps/gitbash/view.mjs";
 
 const $ = (id) => document.getElementById(id);
 const setStatus = (text) => { $("status").textContent = text; };
@@ -213,7 +220,7 @@ const audioBuffer = typeof SharedArrayBuffer === "function" ? new SharedArrayBuf
 const worker = new Worker("worker.mjs", { type: "module" });
 
 // The imitation applications, and what the worker sees of them.
-const VIEWS = { chrome: ChromeView };
+const VIEWS = { chrome: ChromeView, gitbash: GitBashView };
 const [apps, coverage] = await Promise.all(
 	["apps/apps.json", "apps/coverage.json"].map(async (url) => (await fetch(url)).json()));
 const desktop = new Desktop(apps);
@@ -234,6 +241,7 @@ function focusApp(id) {
 	updateDesk();
 	for (const b of $("switcher").querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.app === (id ?? ""));
 	for (const [app, { root }] of views) root.hidden = app !== id;
+	views.get(id)?.view.show?.();
 	$("no-app").hidden = id !== null;
 	$("general").open = id === null;
 	$("app-commands").replaceChildren(...id === null ? [] : appCommands(id));
@@ -255,7 +263,8 @@ function appCommands(id) {
 	const works = commands.filter((c) => !c.reason);
 	const others = commands.filter((c) => c.reason);
 	const table = elem("table", "", ...works.map((c) => elem("tr", "",
-		elem("td", "", c.say, ...c.unsayable ? [document.createElement("br"), elem("small", "", "can't be heard yet")] : []),
+		elem("td", "", c.say, ...c.unsayable ? [document.createElement("br"), elem("small", "", "can't be heard yet")] : [],
+			...c.note ? [document.createElement("br"), elem("small", "", c.note)] : []),
 		elem("td", "", shortKeys(c.keys)))));
 	const list = elem("details", "", elem("summary", "", `Shows its keys only (${others.length})`),
 		elem("table", "", ...others.map((c) => elem("tr", "", elem("td", "", c.spec), elem("td", "", c.reason)))));
@@ -272,7 +281,7 @@ for (const [id, { name, model }] of desktop.apps) {
 	root.setAttribute("role", "group");
 	root.setAttribute("aria-label", `Imitation of ${name}`);
 	$("apps").append(root);
-	views.set(id, { root, view: new VIEWS[id](root, model, updateDesk) });
+	views.set(id, { root, view: new VIEWS[id](root, model, updateDesk, site) });
 }
 for (const [id, label] of [...apps.map((app) => [app.id, `${app.name} (imitation)`]), [null, "Keys only"]]) {
 	const button = elem("button", "", label);

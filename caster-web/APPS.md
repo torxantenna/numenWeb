@@ -12,6 +12,7 @@ checks that it does what it should in the imitation.
 | Application | Caster's rules | Commands covered |
 |---|---|---|
 | [Chrome](#chrome) | `ChromeRule` | 42 of 54 (78%) |
+| [Git Bash](#git-bash) | `GitBashRule` | 37 of 42 (88%) |
 
 ## Planned
 
@@ -19,7 +20,6 @@ In this order:
 
 | Application | Caster's rules | Commands | Notes |
 |---|---|---|---|
-| Git Bash | `GitBashRule` | 42 | Mostly types git commands at a prompt, so it's quick to cover. |
 | Visual Studio Code | `VSCodeCcrRule`, `VSCodeNonCcrRule` | 147 | Its commands chain with Caster's own, as in “indent sauce dunce”, but it needs a real text editor. |
 | Firefox | `FirefoxRule` | 43 | Nearly the same commands as Chrome. |
 | File Explorer | `IERule` | 11 | Few commands, and easy to show. |
@@ -93,3 +93,60 @@ Not covered:
 | `focus notification` | The imitation has no notifications. |
 | `allow notification` | The imitation has no notifications. |
 | `deny notification` | The imitation has no notifications. |
+
+## Git Bash
+
+Covered: 37 of 42 (88%).
+
+| Command | Say | Keys |
+|---|---|---|
+| `(git\|get) base` | git base | `type git ` |
+| `(git\|get) (initialize repository\|init)` | git initialize repository | `type git init` |
+| `(git\|get) add` | git add | `type git add .` |
+| `(git\|get) add all` | git add all | `type git add -A` |
+| `(git\|get) commit all` | git commit all | `type git add -A; git commit -m ""` `key Left` |
+| `(git\|get) status` | git status | `type git status` |
+| `(git\|get) commit` | git commit | `type git commit -m ""` `key Left` |
+| `(git\|get) bug fix commit <n>` | git bug fix commit twelve | `type git commit -m ""` `key Left` `type fixes #12 ` `key BackSpace` |
+| `(git\|get) reference commit <n>` | git reference commit twelve | `type git commit -m ""` `key Left` `type refs #12 ` `key BackSpace` |
+| `(git\|get) checkout` | git checkout | `type git checkout ` |
+| `(git\|get) branch` | git branch | `type git branch ` |
+| `(git\|get) remote` | git remote | `type git remote ` |
+| `(git\|get) merge` | git merge | `type git merge ` |
+| `(git\|get) merge tool` | git merge tool | `type git mergetool` |
+| `(git\|get) fetch` | git fetch | `type git fetch ` |
+| `(git\|get) push` | git push | `type git push ` |
+| `(git\|get) pull` | git pull | `type git pull ` |
+| `CD up` | CD up | `type cd ..` |
+| `CD` | CD | `type cd ` |
+| `list` | list | `type ls` |
+| `make directory` | make directory | `type mkdir ` |
+| `undo [last] commit \| (git\|get) reset soft head` | undo last commit | `type git reset --soft HEAD~1` |
+| `(undo changes \| (git\|get) reset hard)` | undo changes | `type git reset --hard` |
+| `stop tracking [file] \| (git\|get) remove` | stop tracking file | `type git rm --cached ` |
+| `preview remove untracked \| (git\|get) clean preview` | git clean preview | `type git clean -nd` |
+| `remove untracked \| (git\|get) clean untracked` | remove untracked \* | `type git clean -fd` |
+| `(git\|get) stash` | git stash | `type git stash` |
+| `(git\|get) stash apply [<n>]` | git stash apply (Not with a number: Caster leaves out a space, and types “git stash applystash@{2}”.) | `type git stash apply` |
+| `(git\|get) stash list` | git stash list | `type git stash list` |
+| `(git\|get) stash branch` | git stash branch | `type git stash branch NAME` |
+| `(git\|get) cherry pick` | git cherry pick | `type git cherry-pick ` |
+| `(git\|get) (abort cherry pick \| cherry pick abort)` | git abort cherry pick | `type git cherry-pick --abort` |
+| `(git\|get) blame` | git blame | `type git blame PATH -L FIRSTLINE,LASTLINE` |
+| `search recursive` | search recursive | `type grep -rinH "PATTERN" *` |
+| `search recursive count` | search recursive count | `type grep -rinH "PATTERN" * \| wc -l` |
+| `search recursive file type` | search recursive file type | `type find . -name "*.java" -exec grep -rinH "PATTERN" {} \;` |
+| `to file` | to file | `type  > FILENAME` |
+
+\* Works, but can't be heard yet: the published model has no pronunciation for
+one of its words. It gets one when the model is next built.
+
+Not covered:
+
+| Command | Why |
+|---|---|
+| `(git\|get) visualize` | Opens a window of git's own, which the imitation doesn't have. |
+| `(git\|get) visualize file` | Opens a window of git's own, which the imitation doesn't have. |
+| `(git\|get) visualize all` | Opens a window of git's own, which the imitation doesn't have. |
+| `(git\|get) (GUI \| gooey)` | Opens a window of git's own, which the imitation doesn't have. |
+| `(git\|get) gooey blame` | Opens a window of git's own, which the imitation doesn't have. |

@@ -11,8 +11,9 @@
 //
 // and gets the desktop, for its clipboard (a string).
 import { Chrome } from "./chrome/model.mjs";
+import { GitBash } from "./gitbash/model.mjs";
 
-const MODELS = { chrome: Chrome };
+const MODELS = { chrome: Chrome, gitbash: GitBash };
 
 export class Desktop {
 	// apps: apps.json's contents

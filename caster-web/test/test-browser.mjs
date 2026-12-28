@@ -21,7 +21,12 @@
 // imitation of Chrome, and that with no application in front ("Keys only")
 // Caster no longer has that command.
 //
-// Then it reloads the page and starts again, and checks that the page took the
+// APP=gitbash brings the imitation of Git Bash to the front first, and checks,
+// if "get status" and "shock" are the first two files, that git answered. It
+// also types in its terminal, and starts it again, which mustn't download it
+// again.
+//
+// Otherwise it reloads the page and starts again, and checks that the page took the
 // model from Cache Storage instead of downloading it again.
 //
 // Given a URL instead, it tests the page there, as published (for example
@@ -176,6 +181,20 @@ try {
 	await page.goto(url);
 	if (!(await isolated(page))) throw new Error("the page isn't cross-origin isolated");
 	await page.check(`input[name=dictation][value="${dictation}"]`);
+	const gitBash = process.env.APP === "gitbash";
+	const terminal = page.locator(".gitbash .xterm-rows");
+	const prompts = async (n) => {
+		await page.waitForFunction((n) => document.querySelector(".gitbash .xterm-rows")?.textContent.split("MINGW64").length > n,
+			n, { timeout: 60000 });
+	};
+	let machineRequests = 0;
+	page.on("request", (req) => { if (req.url().endsWith("/state.bin.br")) machineRequests++; });
+	if (gitBash) {
+		const t = Date.now();
+		await page.click("#switcher [data-app=gitbash]");
+		await prompts(1);
+		console.error(`Git Bash was ready after ${((Date.now() - t) / 1000).toFixed(1)} s`);
+	}
 	const t0 = Date.now();
 	await page.click("#start");
 	await page.waitForFunction(() => !document.getElementById("stop").hidden ||
@@ -201,6 +220,10 @@ try {
 		// The microphone goes round again, so there may be another by now.
 		if (tabs < 1 + newTabs) throw new Error(`“new tab” left ${tabs} tabs`);
 	}
+	if (gitBash) {
+		const text = await terminal.innerText();
+		if (!/On branch main/.test(text)) throw new Error(`git didn't answer; the terminal shows:\n${text}`);
+	}
 	if (process.env.SCREENSHOT) await page.screenshot({ path: process.env.SCREENSHOT, fullPage: true });
 
 	if (newTabs) {
@@ -215,16 +238,31 @@ try {
 		if (heard.slice(from).includes("new tab")) throw new Error("“new tab” is active with no application in front");
 	}
 
+	if (gitBash) {
+		await page.click("#stop");
+		await page.click(".g-bar button");
+		await prompts(1);
+		await page.click(".g-term");
+		await page.keyboard.type("cd src; echo $((6 * 7))-typed\n");
+		await page.waitForFunction(() => /42-typed/.test(document.querySelector(".gitbash .xterm-rows").textContent) &&
+			document.querySelector(".g-title").textContent.endsWith("/project/src"), null, { timeout: 20000 });
+		if (machineRequests !== 1) throw new Error(`the machine was downloaded ${machineRequests} times`);
+		console.error("typing works, and starting again used the cached machine");
+		if (errors.length) throw new Error("errors on the page:\n" + errors.join("\n"));
+	}
+
 	// Again, in the same browser: the model should come from Cache Storage.
-	const before = modelRequests;
-	await page.reload();
-	if (!(await isolated(page))) throw new Error("after a reload, the page isn't cross-origin isolated");
-	await page.check(`input[name=dictation][value="${dictation}"]`);
-	await page.click("#start");
-	await page.waitForFunction(() => !document.getElementById("stop").hidden ||
-		document.getElementById("status").textContent.startsWith("Something went wrong"), null, { timeout: 600000 });
-	if (modelRequests !== before) throw new Error("after a reload, the page downloaded the model again");
-	console.error("after a reload, the page used the cached model");
+	if (!gitBash) {
+		const before = modelRequests;
+		await page.reload();
+		if (!(await isolated(page))) throw new Error("after a reload, the page isn't cross-origin isolated");
+		await page.check(`input[name=dictation][value="${dictation}"]`);
+		await page.click("#start");
+		await page.waitForFunction(() => !document.getElementById("stop").hidden ||
+			document.getElementById("status").textContent.startsWith("Something went wrong"), null, { timeout: 600000 });
+		if (modelRequests !== before) throw new Error("after a reload, the page downloaded the model again");
+		console.error("after a reload, the page used the cached model");
+	}
 	if (errors.length) {
 		console.error("errors on the page:\n" + errors.join("\n"));
 		exit = 1;

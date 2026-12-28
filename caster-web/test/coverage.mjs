@@ -3,7 +3,7 @@
 //
 //   node test/coverage.mjs DIST [--check]
 //
-// DIST is the output of build.sh (only its python/ and wheels/ are used, so
+// DIST is the output of build.sh (only its python/, wheels/ and vm/ are used, so
 // ./build.sh site is enough). For each application, test/apps/ID.mjs has, for
 // each command ("spec") in Caster's rules for it, either phrases and what they
 // should do, or the reason there's no check. The specs come from Caster's rules
@@ -12,7 +12,8 @@
 //
 // Each phrase is said to Caster with Dragonfly's text engine, with only that
 // application in front. A command is covered if every phrase ran that command,
-// not another, and did what it should. (A few phrases are also in a rule that's
+// not another (or besides it only those it says itself, with Mimic), and did what
+// it should. (A few phrases are also in a rule that's
 // always active, which gets them first: those are checked for what they do.)
 //
 // Writes the results to app/apps/coverage.json, for the page, and APPS.md.
@@ -26,7 +27,6 @@ const root = new URL("../", import.meta.url);
 
 // The applications to imitate next, in order, and why.
 const PLANNED = [
-	["Git Bash", ["GitBashRule"], "Mostly types git commands at a prompt, so it's quick to cover."],
 	["Visual Studio Code", ["VSCodeCcrRule", "VSCodeNonCcrRule"],
 		"Its commands chain with Caster's own, as in “indent sauce dunce”, but it needs a real text editor."],
 	["Firefox", ["FirefoxRule"], "Nearly the same commands as Chrome."],
@@ -91,21 +91,24 @@ if (fs.existsSync(words)) {
 	}
 }
 
-// The keys and state after a phrase, in a new copy of the application.
-function run(app, { before }, phrase) {
+// The keys and state after a phrase, in a new copy of the application. If
+// test/apps/ID.mjs has setUp(model, say), what it returns is what "before" and
+// "check" get, instead of the model.
+async function run(app, setUp, { before }, phrase) {
 	const fresh = new Desktop(apps);
 	desktop.apps = fresh.apps;
 	for (const { model } of desktop.apps.values()) model.desktop = desktop;
 	desktop.clipboard = "";
 	desktop.focus(app.id);
 	const { model } = desktop.app;
-	before?.(model);
-	return { model, ...say(phrase) };
+	const state = setUp ? await setUp(model, say) : model;
+	await before?.(state);
+	return { state, ...say(phrase) };
 }
 
 const coverage = {};
 for (const app of apps) {
-	const { checks, notCovered } = await import(`./apps/${app.id}.mjs`);
+	const { checks, notCovered, setUp } = await import(`./apps/${app.id}.mjs`);
 	const known = new Set();
 	const commands = [];
 	for (const rule of app.rules) {
@@ -121,26 +124,26 @@ for (const app of apps) {
 				commands.push({ rule, spec, reason: notCovered[spec] });
 				continue;
 			}
-			const { say: phrases, shared = [], check } = checks[spec];
+			const { say: phrases, shared = [], mimics = [], note, check } = checks[spec];
 			let keys;
 			for (const phrase of [...phrases, ...shared]) {
 				const from = log.length;
 				try {
-					const result = run(app, checks[spec], phrase);
+					const result = await run(app, setUp, checks[spec], phrase);
 					if (!result.specs.length) throw new Error("not recognized");
-					const own = result.specs.length === 1 && result.specs[0][0] === rule && result.specs[0][1] === spec;
+					const own = JSON.stringify(result.specs) === JSON.stringify([spec, ...mimics].map((s) => [rule, s]));
 					if (own === shared.includes(phrase)) {
 						throw new Error(`ran ${JSON.stringify(result.specs)}`);
 					}
 					keys ??= result.keys;
-					check(result.model);
+					await check(result.state);
 				} catch (err) {
 					problems.push(`${app.id}: “${phrase}”: ${err.message}\n${log.slice(from).join("\n")}`);
 				}
 			}
 			// The first phrase that the published model can hear.
 			const sayable = phrases.find((p) => !p.split(" ").some((w) => unsayable.has(w)));
-			commands.push({ rule, spec, say: sayable ?? phrases[0], keys, ...sayable ? {} : { unsayable: true } });
+			commands.push({ rule, spec, say: sayable ?? phrases[0], keys, ...sayable ? {} : { unsayable: true }, ...note ? { note } : {} });
 		}
 	}
 	for (const spec of [...Object.keys(checks), ...Object.keys(notCovered)]) {
@@ -176,7 +179,7 @@ checks that it does what it should in the imitation.
 
 | Application | Caster's rules | Commands covered |
 |---|---|---|
-${apps.map((a) => `| [${a.name}](#${a.name.toLowerCase()}) | ${a.rules.map(code).join(", ")} | ${percent(coverage[a.id])} |`).join("\n")}
+${apps.map((a) => `| [${a.name}](#${a.name.toLowerCase().replaceAll(" ", "-")}) | ${a.rules.map(code).join(", ")} | ${percent(coverage[a.id])} |`).join("\n")}
 
 ## Planned
 
@@ -192,7 +195,7 @@ Covered: ${percent(coverage[a.id])}.
 
 | Command | Say | Keys |
 |---|---|---|
-${coverage[a.id].filter((c) => !c.reason).map((c) => `| ${code(c.spec)} | ${c.say}${c.unsayable ? " \\*" : ""} | ${(c.keys ?? []).map(code).join(" ")} |`).join("\n")}
+${coverage[a.id].filter((c) => !c.reason).map((c) => `| ${code(c.spec)} | ${c.say}${c.unsayable ? " \\*" : ""}${c.note ? ` (${cell(c.note)})` : ""} | ${(c.keys ?? []).map(code).join(" ")} |`).join("\n")}
 ${coverage[a.id].some((c) => c.unsayable) ? `
 \\* Works, but can't be heard yet: the published model has no pronunciation for
 one of its words. It gets one when the model is next built.

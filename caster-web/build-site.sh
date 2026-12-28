@@ -11,6 +11,9 @@
 #   pyodide-lock.json                        Pyodide's lock file, with its packages'
 #                                            checksums
 #   wheels/                                  the other Python packages (dist/wheels)
+#   v86/, xterm/                              the PC emulator and terminal that the
+#                                            imitation Git Bash uses
+#   vm/                                      its machine (dist/vm)
 #   python.tar                               Caster, Dragonfly, KAG and caster_web.py
 #                                            (dist/python)
 #   site.json                                what the worker downloads, with sizes
@@ -29,7 +32,7 @@
 # jsDelivr. This checks that the CDN's files are the npm package's, and that
 # the packages are there and match the lock file.
 #
-# Needs dist/python and dist/wheels (build.sh), node_modules (npm install), and
+# Needs dist/python, dist/wheels and dist/vm (build.sh), node_modules (npm install), and
 # network access.
 set -eu
 
@@ -56,6 +59,13 @@ rm -rf "$SITE"
 mkdir -p "$SITE/wheels"
 cp -r "$HERE"/app/* "$SITE/"
 cp "$HERE/node_modules/coi-serviceworker/coi-serviceworker.js" "$SITE/"
+mkdir "$SITE/v86" "$SITE/xterm" "$SITE/vm"
+cp "$HERE"/node_modules/v86/build/libv86.mjs "$HERE"/node_modules/v86/build/v86.wasm \
+	"$HERE"/node_modules/v86/LICENSE "$SITE/v86/"
+for f in xterm/lib/xterm.mjs xterm/css/xterm.css xterm/LICENSE addon-fit/lib/addon-fit.mjs; do
+	cp "$HERE/node_modules/@xterm/$f" "$SITE/xterm/"
+done
+cp "$DIST"/vm/state.bin.br "$DIST"/vm/packages.txt "$SITE/vm/"
 
 curl --fail --location --silent --show-error -o "$SITE/brotli-decode.js" \
 	"https://raw.githubusercontent.com/google/brotli/$BROTLI_VERSION/js/decode.js"
@@ -106,6 +116,7 @@ tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner --exclude=__pyc
 node - "$SITE" "$HF_REPO" "$HF_COMMIT" "$PYODIDE_CDN" $PYODIDE_PACKAGES <<'EOF'
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
 const [site, repo, commit, cdn, ...packages] = process.argv.slice(2);
 (async () => {
 	const api = `https://huggingface.co/api/models/${repo}/tree/${commit}/browser`;
@@ -124,6 +135,11 @@ const [site, repo, commit, cdn, ...packages] = process.argv.slice(2);
 		model: {
 			repository: `https://huggingface.co/${repo}/tree/${commit}`,
 			files: model,
+		},
+		vm: {
+			url: "vm/state.bin.br",
+			size: size("vm/state.bin.br"),
+			sha256: crypto.createHash("sha256").update(fs.readFileSync(path.join(site, "vm/state.bin.br"))).digest("hex"),
 		},
 		python: { url: "python.tar", size: size("python.tar") },
 		wheels: fs.readdirSync(path.join(site, "wheels")).sort().map((w) => ({ url: `wheels/${w}`, size: size(`wheels/${w}`) })),

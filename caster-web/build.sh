@@ -4,6 +4,7 @@
 #   dist/libkaldi-dragonfly.so  KAG's native library, as a Pyodide side module
 #   dist/tools/                 Kaldi's nnet3-am-copy, for Node
 #   dist/wheels/                Python packages Pyodide doesn't include
+#   dist/vm/                    the machine that the imitation Git Bash runs in
 #   dist/python/                Caster, Dragonfly and KAG (patched)
 #   dist/model/                 the Kaldi model, with pronunciations for
 #                               Caster's words that it lacks (build-lexicon.sh)
@@ -17,14 +18,15 @@
 #
 #   ./build.sh site
 #
-# builds only what the page needs from here (the library, the wheels and the
-# Python code), then the page, in dist/site (build-site.sh). The model comes
+# builds only what the page needs from here (the library, the wheels, the
+# imitation Git Bash's machine and the Python code), then the page, in dist/site (build-site.sh). The model comes
 # from Hugging Face, so it isn't needed; this is what the GitHub Pages workflow
 # runs.
 #
 # The slow steps only run when their output is missing: kag-wasm/build.sh
 # (most of an hour on four cores) if dist/libkaldi-dragonfly.so or
-# dist/tools is, build-wheels.sh if dist/wheels is, fetch-model.sh and
+# dist/tools is, build-wheels.sh if dist/wheels is, vm/build-vm.sh
+# (about two minutes) if dist/vm is, fetch-model.sh and
 # build-lexicon.sh if dist/model is, and build-dictation.sh (about 10 minutes
 # a graph) if dist/dictation is.
 set -eu
@@ -38,6 +40,7 @@ mkdir -p "$DIST"
 [ -e "$DIST/libkaldi-dragonfly.so" ] && [ -e "$DIST/tools/nnet3-am-copy.js" ] ||
 	"$HERE/kag-wasm/build.sh" "$DIST"
 [ -d "$DIST/wheels" ] || "$HERE/build-wheels.sh" "$DIST"
+[ -e "$DIST/vm/state.bin.br" ] || "$HERE/vm/build-vm.sh" "$DIST"
 
 "$HERE/sources.sh" "$DIST"
 # Where KAG's ffi.py looks for its library on Emscripten (see

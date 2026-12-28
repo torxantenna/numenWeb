@@ -29,6 +29,7 @@
 //   { type: "error", msg }
 
 import { DeskReader } from "./apps/desk.mjs";
+import { cache, cached, fetchAll, unbrotli } from "./files.mjs";
 
 // The dictation graphs the page offers, as their files in the model repository.
 const DICTATION = {
@@ -43,78 +44,7 @@ const BLOCK_SAMPLES = 160; // 10 ms, Dragonfly's block
 const post = (m) => postMessage(m);
 const status = (text) => post({ type: "status", text });
 
-async function sha256Hex(buf) {
-	const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", buf));
-	return Array.from(hash, (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-// Downloads files ({ url, size } each), reporting the combined progress, and
-// returns them as ArrayBuffers. The sizes come from site.json, since
-// Content-Length is the compressed size when a server compresses a file.
-async function fetchAll(files) {
-	const total = files.reduce((sum, f) => sum + f.size, 0);
-	let loaded = 0;
-	post({ type: "progress", loaded, total });
-	return Promise.all(files.map(async (f) => {
-		const res = await fetch(f.url).catch((err) => {
-			throw new Error(`Couldn't download ${f.url}: ${err.message}`);
-		});
-		if (!res.ok) throw new Error(`${f.url}: ${res.status} ${res.statusText}`);
-		const reader = res.body.getReader();
-		const parts = [];
-		for (;;) {
-			const { done, value } = await reader.read();
-			if (done) break;
-			parts.push(value);
-			loaded += value.length;
-			post({ type: "progress", loaded, total });
-		}
-		return new Blob(parts).arrayBuffer();
-	}));
-}
-
-// Hugging Face tells browsers not to cache its files, so the model's files are
-// kept in Cache Storage, under their URLs, which are pinned to a commit. Cache
-// Storage is missing over plain HTTP (except on localhost) and can fail in
-// private windows; then they're downloaded each time.
 const MODEL_CACHE = "caster-model";
-
-async function cached(file) {
-	try {
-		const res = await (await caches.open(MODEL_CACHE)).match(file.url);
-		if (!res) return null;
-		const buf = await res.arrayBuffer();
-		if (await sha256Hex(buf) === file.sha256) return buf;
-		await (await caches.open(MODEL_CACHE)).delete(file.url);
-	} catch {}
-	return null;
-}
-
-async function cache(file, buf, keep) {
-	try {
-		const c = await caches.open(MODEL_CACHE);
-		await c.put(file.url, new Response(buf));
-		// Drop files that neither this page version nor the other dictation
-		// graph uses.
-		for (const req of await c.keys()) {
-			if (!keep.includes(req.url)) await c.delete(req);
-		}
-	} catch {}
-}
-
-// Decompresses Brotli: with the browser's DecompressionStream where it can
-// (Firefox and Safari), otherwise with Google's JavaScript decoder.
-async function unbrotli(buf) {
-	let stream;
-	try {
-		stream = new DecompressionStream("brotli");
-	} catch {
-		const { BrotliDecode } = await import("./brotli-decode.js");
-		const out = BrotliDecode(new Int8Array(buf));
-		return new Uint8Array(out.buffer, out.byteOffset, out.length);
-	}
-	return new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(stream)).arrayBuffer());
-}
 
 // Unpacks a tar archive (GNU tar's format, as build-hf.sh and build-site.sh
 // make them) into the Emscripten filesystem at dir.
@@ -182,7 +112,7 @@ async function start({ dictation, audio, desk, appRules }) {
 	// The model's files from the cache, or else downloaded and checked, with
 	// the page's own files.
 	const model = [];
-	for (const f of [tar, graph]) model.push(await cached(f));
+	for (const f of [tar, graph]) model.push(await cached(MODEL_CACHE, f));
 	const own = [site.python, ...site.wheels];
 	const missing = [tar, graph].filter((f, i) => !model[i]);
 	// Pyodide and its packages come from its CDN (site.pyodide.url). The lock
@@ -195,15 +125,13 @@ async function start({ dictation, audio, desk, appRules }) {
 		stdout: (text) => post({ type: "log", text }),
 		stderr: (text) => post({ type: "log", text }),
 	}));
-	const downloads = await fetchAll([...own, ...missing]);
+	const downloads = await fetchAll([...own, ...missing],
+		(loaded, total) => post({ type: "progress", loaded, total }));
 	const [pythonTar, ...rest] = downloads;
 	const wheels = rest.slice(0, site.wheels.length);
 	const fresh = rest.slice(site.wheels.length);
 	for (const [i, f] of missing.entries()) {
-		if (await sha256Hex(fresh[i]) !== f.sha256) {
-			throw new Error(`${f.url} doesn't match its checksum`);
-		}
-		await cache(f, fresh[i], keep);
+		await cache(MODEL_CACHE, f, fresh[i], keep);
 		model[[tar, graph].indexOf(f)] = fresh[i];
 	}
 

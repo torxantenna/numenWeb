@@ -89,6 +89,43 @@ index 65fc94d..a0a1ae3 100644
          _log.warning("The Python environment is 32-bit.  Kaldi requires a "
                       "64-bit Python environment.")
          return False
+diff --git a/dragonfly/engines/backend_kaldi/compiler.py b/dragonfly/engines/backend_kaldi/compiler.py
+index 7118511..04a358e 100644
+--- a/dragonfly/engines/backend_kaldi/compiler.py
++++ b/dragonfly/engines/backend_kaldi/compiler.py
+@@ -194,12 +194,14 @@ class KaldiCompiler(CompilerBase, KaldiAGCompiler):
+         # self._grammar_rule_states_dict[(grammar.name, rule.name)] = (src_state, dst_state)
+         return (outer_src_state, dst_state)
+ 
+-    def unload_grammar(self, grammar, rules, engine):
+-        for rule in rules:
+-            kaldi_rule = self.kaldi_rule_by_rule_dict[rule]
++    def unload_grammar(self, grammar, kaldi_rule_by_rule_dict, engine):
++        for (rule, kaldi_rule) in kaldi_rule_by_rule_dict.items():
+             # Unload kaldi_rule: destroy() handles KaldiAGCompiler stuff; we must handle ours
+             kaldi_rule.destroy()
+-            del self.kaldi_rule_by_rule_dict[rule]
++            # During a phrase, unloading waits until its end. The grammar may have been loaded again
++            # by then (as Mimic does to recognition observers' grammar), with new kaldi_rules: keep those.
++            if self.kaldi_rule_by_rule_dict.get(rule) is kaldi_rule:
++                del self.kaldi_rule_by_rule_dict[rule]
+             for kaldi_rules_set in self.kaldi_rules_by_listreflist_dict.values():
+                 kaldi_rules_set.discard(kaldi_rule)
+             # NOTE: the kaldi_rule_by_rule_dict we returned from compile_grammar() is not updated, but it should be dropped upon unload anyway!
+diff --git a/dragonfly/engines/backend_kaldi/engine.py b/dragonfly/engines/backend_kaldi/engine.py
+index a70ee68..53c44ce 100644
+--- a/dragonfly/engines/backend_kaldi/engine.py
++++ b/dragonfly/engines/backend_kaldi/engine.py
+@@ -262,8 +262,7 @@ class KaldiEngine(EngineBase, DelegateTimerManagerInterface):
+         """ Unload the given *grammar*. """
+         self._log.debug("Unloading grammar %s." % grammar.name)
+         def unload():
+-            rules = list(wrapper.kaldi_rule_by_rule_dict.keys())
+-            self._compiler.unload_grammar(grammar, rules, self)
++            self._compiler.unload_grammar(grammar, wrapper.kaldi_rule_by_rule_dict, self)
+         if self._in_phrase:
+             self._loadunload_queue.append(unload)
+         else:
 diff --git a/dragonfly/windows/clipboard.py b/dragonfly/windows/clipboard.py
 index c1b9935..b6626c3 100644
 --- a/dragonfly/windows/clipboard.py

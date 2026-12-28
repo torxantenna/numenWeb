@@ -1,3 +1,4 @@
 [
-	{ "id": "chrome", "name": "Chrome", "rules": ["ChromeRule"], "executable": "chrome.exe" }
+	{ "id": "chrome", "name": "Chrome", "rules": ["ChromeRule"], "executable": "chrome.exe" },
+	{ "id": "gitbash", "name": "Git Bash", "rules": ["GitBashRule"], "executable": "C:\\Program Files\\Git\\usr\\bin\\mintty.exe" }
 ]
