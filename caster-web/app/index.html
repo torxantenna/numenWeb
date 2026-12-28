@@ -99,7 +99,7 @@ Pages): the worker reads the microphone from a SharedArrayBuffer. -->
 				which is too big to download (<a href="#about">more</a>). Commands are the same.</small>
 			</fieldset>
 			<div class="controls">
-				<button id="start">Start listening</button>
+				<button id="start" disabled>Start listening</button>
 				<button id="stop" class="secondary" hidden>Stop</button>
 				<span id="status" role="status"></span>
 			</div>
@@ -213,7 +213,6 @@ setStatus("Downloads the speech model the first time.");
 if (!crossOriginIsolated) {
 	// On a first visit, coi-serviceworker reloads the page to make it
 	// cross-origin isolated, if the browser lets it.
-	$("start").disabled = true;
 	setStatus("Preparing the page…");
 	setTimeout(() => setStatus("This browser can't run the page here: it needs cross-origin isolation."),
 		"serviceWorker" in navigator && isSecureContext ? 5000 : 0);
@@ -473,6 +472,8 @@ $("stop").onclick = () => {
 	stopAudio();
 	setStatus("Stopped.");
 };
+// Until now, a click would have been lost.
+$("start").disabled = !crossOriginIsolated;
 </script>
 </body>
 </html>

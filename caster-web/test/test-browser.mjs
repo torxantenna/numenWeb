@@ -151,7 +151,7 @@ try {
 	// that's cancelled because another started.
 	page.on("pageerror", (err) => { if (String(err) !== "Object") errors.push(String(err)); });
 	page.on("console", (msg) => {
-		if (msg.type() === "error" && !msg.location().url.includes("/vscode/out/")) errors.push(msg.text());
+		if (msg.type() === "error" && !/vscode-web@|\/vscode\/out\//.test(msg.location().url)) errors.push(msg.text());
 	});
 	await page.goto(url);
 	if (!(await isolated(page))) throw new Error("the page isn't cross-origin isolated");
