@@ -9,7 +9,8 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-for phrase in "numb forty two" "say hello world" "sauce" "arch brov char" "dot tau com" "lease ross"; do
+for phrase in "numb forty two" "say hello world" "sauce" "arch brov char" "dot tau com" "lease ross" \
+	"new tab" "google that"; do
 	espeak-ng -s 140 -w "$tmp/raw.wav" "$phrase"
 	python3 - "$tmp/raw.wav" "$HERE/wav/$(echo "$phrase" | tr ' ' -).wav" <<'EOF'
 import array, sys, wave

@@ -11,6 +11,10 @@ places where they expect it:
   microphone class. A stand-in module satisfies the import, and :func:`listen`
   runs Dragonfly's voice activity detection and recognition loop on audio the
   page provides instead.
+- **Windows and the clipboard.** Dragonfly has a stand-in for the window in
+  front where it doesn't know the platform. Here its title and executable come
+  from a "desk", so that Caster's application-specific rules are active when
+  the page's imitation application is in front, and so does the clipboard.
 - **Threads.** Pyodide has none. KAG compiles grammars with a thread pool,
   which runs its tasks one after the other here instead. Dragonfly's text
   engine runs timers on a thread, so here it runs them the way the Kaldi engine
@@ -25,7 +29,8 @@ Usage::
 
     import caster_web
     engine = caster_web.start("kaldi", on_keys=..., on_print=...,
-                              model_dir="/model")
+                              model_dir="/model", app_rules=["ChromeRule"],
+                              desk=desk)
     caster_web.listen(engine, read_block)  # doesn't return
 """
 
@@ -51,9 +56,39 @@ class _SequentialExecutor(object):
         return list(map(fn, *iterables))
 
 
-def _prepare():
+class Desk(object):
+    """
+    What Caster can see of the applications on the page: which one is in front,
+    and the clipboard. This one has no applications, and a clipboard that only
+    Caster uses; the page supplies one with the same methods.
+    """
+
+    def __init__(self):
+        self._clipboard = ""
+
+    def foreground(self):
+        """The ``(executable, title)`` of the window in front, or empty strings."""
+        return ("", "")
+
+    def get_clipboard(self):
+        return self._clipboard
+
+    def set_clipboard(self, text):
+        self._clipboard = text
+
+
+def _prepare(desk):
     sys.modules.setdefault("sounddevice", types.ModuleType("sounddevice"))
     concurrent.futures.ThreadPoolExecutor = _SequentialExecutor
+    # Dragonfly's clipboard uses pyperclip (patches/dragonfly-web.patch).
+    import pyperclip
+    pyperclip.paste = desk.get_clipboard
+    pyperclip.copy = desk.set_clipboard
+    # Dragonfly reads the window in front at the start of each utterance, to
+    # decide which rules are active.
+    from dragonfly.windows.fake_window import FakeWindow
+    FakeWindow._get_window_module = lambda self: desk.foreground()[0]
+    FakeWindow._get_window_text = lambda self: desk.foreground()[1]
 
 
 def _get_engine(name, **options):
@@ -78,7 +113,7 @@ def _get_engine(name, **options):
 
 
 def start(engine_name, on_keys, on_print, on_heard=None, caster_dir="/python/Caster",
-          **options):
+          app_rules=(), desk=None, **options):
     """
     Connects the Dragonfly engine *engine_name* ("kaldi" or "text") with
     *options*, then loads Caster from *caster_dir*, as its ``_caster.py`` does
@@ -90,8 +125,12 @@ def start(engine_name, on_keys, on_print, on_heard=None, caster_dir="/python/Cas
     engine heard speech that matched nothing. (Dragonfly implements this with
     a grammar of its own, so it's registered here, before the grammars are
     compiled.)
+
+    *app_rules* are the class names of rules to enable besides Caster's
+    defaults, such as "ChromeRule". They're only active while the application
+    they're for is in front, which *desk* says (see :class:`Desk`).
     """
-    _prepare()
+    _prepare(desk or Desk())
     from dragonfly.actions.keyboard import Keyboard
     Keyboard.handler = staticmethod(on_keys)
 
@@ -115,6 +154,10 @@ def start(engine_name, on_keys, on_print, on_heard=None, caster_dir="/python/Cas
     # from source instead, and Caster runs without the optional ones.
     from castervoice.lib.ctrl import dependencies
     dependencies.DependencyMan.initialize = lambda self: None
+
+    # The rules Caster enables when it has no settings yet, as here.
+    from castervoice.lib import const
+    const.CORE.extend(rule for rule in app_rules if rule not in const.CORE)
 
     import _caster  # noqa: F401 (loading it starts Caster)
     if on_heard is not None:
@@ -180,42 +223,57 @@ def listen(engine, read_block):
     engine.do_recognition(audio_iter=blocks)
 
 
-def key_names(events):
+_MODIFIERS = {"Control_L": "ctrl", "Shift_L": "shift", "Alt_L": "alt",
+              "Super_L": "super", "Control_R": "ctrl", "Shift_R": "shift",
+              "Alt_R": "alt", "Super_R": "super"}
+
+
+def key_chords(events):
     """
-    Describes key events as xdotool/dotool-style commands, for display:
-    ``type hello`` for a run of characters, ``key ctrl+c`` for others.
+    Turns key events into the keys pressed, each with the modifiers held:
+    ``{"key": "c", "text": True, "mods": ["ctrl"]}``. *key* is a character if
+    the key types one (*text*), otherwise its X11 name, such as ``Return``.
     """
     from dragonfly.actions.keyboard._x11_base import KEY_TRANSLATION
     chars = {name: char for (char, name) in KEY_TRANSLATION.items() if len(char) == 1}
-    out, text, held = [], [], []
-
-    def flush():
-        if text:
-            out.append("type " + "".join(text))
-            del text[:]
-
-    names = {"Control_L": "ctrl", "Shift_L": "shift", "Alt_L": "alt",
-             "Super_L": "super", "Control_R": "ctrl", "Shift_R": "shift",
-             "Alt_R": "alt", "Super_R": "super"}
+    chords, held = [], []
     for (key, down, _timeout) in events:
+        if key in _MODIFIERS:
+            if down:
+                held.append(_MODIFIERS[key])
+            elif _MODIFIERS[key] in held:
+                held.remove(_MODIFIERS[key])
+            continue
+        if not down:
+            continue
         char = chars.get(key)
         if len(key) > 1 and key[0] == "U":  # U followed by a hex code point
             try:
                 char = chr(int(key[1:], 16))
             except ValueError:
                 pass
-        if key in names:
-            if down:
-                held.append(names[key])
-            elif names[key] in held:
-                held.remove(names[key])
-            continue
-        if not down:
-            continue
-        if char is not None and not held:
-            text.append(char)
+        chords.append({"key": key if char is None else char,
+                       "text": char is not None, "mods": list(held)})
+    return chords
+
+
+def key_names(chords):
+    """
+    Describes :func:`key_chords`' keys as xdotool/dotool-style commands, for
+    display: ``type hello`` for a run of characters, ``key ctrl+c`` for others.
+    """
+    out, text = [], []
+
+    def flush():
+        if text:
+            out.append("type " + "".join(text))
+            del text[:]
+
+    for chord in chords:
+        if chord["text"] and not chord["mods"]:
+            text.append(chord["key"])
             continue
         flush()
-        out.append("key " + "+".join(held + [char if char is not None else key]))
+        out.append("key " + "+".join(chord["mods"] + [chord["key"]]))
     flush()
     return out

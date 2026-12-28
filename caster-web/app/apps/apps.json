@@ -1,0 +1,3 @@
+[
+	{ "id": "chrome", "name": "Chrome", "rules": ["ChromeRule"], "executable": "chrome.exe" }
+]

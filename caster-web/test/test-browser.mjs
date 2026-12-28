@@ -17,6 +17,10 @@
 //   heard: numb forty two
 //   keys: type 42
 //
+// If "new tab" is among them, it also checks that it opened a tab in the
+// imitation of Chrome, and that with no application in front ("Keys only")
+// Caster no longer has that command.
+//
 // Then it reloads the page and starts again, and checks that the page took the
 // model from Cache Storage instead of downloading it again.
 //
@@ -72,7 +76,7 @@ function concatWavs(files) {
 }
 
 const types = {
-	".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json",
+	".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json",
 	".wasm": "application/wasm", ".zip": "application/zip",
 };
 
@@ -191,7 +195,25 @@ try {
 		console.log(`heard: ${heard}`);
 		console.log(`keys: ${keys.join(" | ")}`);
 	}
+	const newTabs = items.slice(0, wavs.length).filter((i) => i.heard === "new tab").length;
+	if (newTabs) {
+		const tabs = await page.$$eval(".c-tab", (els) => els.length);
+		// The microphone goes round again, so there may be another by now.
+		if (tabs < 1 + newTabs) throw new Error(`“new tab” left ${tabs} tabs`);
+	}
 	if (process.env.SCREENSHOT) await page.screenshot({ path: process.env.SCREENSHOT, fullPage: true });
+
+	if (newTabs) {
+		await page.click("#switcher [data-app='']");
+		// Leave out the utterance that was under way, and hear each file again.
+		const count = () => document.querySelectorAll("#feed li").length;
+		const from = await page.evaluate(count) + 1;
+		await page.waitForFunction((n) => document.querySelectorAll("#feed li").length >= n, from + wavs.length,
+			{ timeout: 120000 });
+		const heard = await page.$$eval("#feed li .heard", (els) => els.map((el) => el.textContent));
+		console.error(`heard with no application in front: ${heard.slice(from).join(", ")}`);
+		if (heard.slice(from).includes("new tab")) throw new Error("“new tab” is active with no application in front");
+	}
 
 	// Again, in the same browser: the model should come from Cache Storage.
 	const before = modelRequests;

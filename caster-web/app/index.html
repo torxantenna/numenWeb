@@ -7,18 +7,21 @@
 <!-- Makes the page cross-origin isolated where the server can't (GitHub
 Pages): the worker reads the microphone from a SharedArrayBuffer. -->
 <script src="coi-serviceworker.js"></script>
+<link rel="stylesheet" href="apps/chrome/style.css">
 <style>
 	:root {
 		color-scheme: light dark;
 		--fg: #1d1d1f; --muted: #66666c; --bg: #fafafa; --panel: #ffffff;
 		--line: #dcdce0; --accent: #2b59c3; --accent-fg: #ffffff; --warn: #9a5b00;
 		--key-bg: #eef1f8; --key-line: #c9d1e6;
+		--strip: #ececf1; --select: #b9ccf5; --found: #fff0a8; --found-now: #ffb64a;
 	}
 	@media (prefers-color-scheme: dark) {
 		:root {
 			--fg: #ececee; --muted: #9c9ca3; --bg: #151517; --panel: #1d1d20;
 			--line: #33333a; --accent: #8fb0ff; --accent-fg: #111216; --warn: #e5a54b;
 			--key-bg: #262b38; --key-line: #3b4458;
+			--strip: #111113; --select: #3d5a9e; --found: #6b5a1c; --found-now: #e5a54b;
 		}
 	}
 	* { box-sizing: border-box; }
@@ -31,6 +34,16 @@ Pages): the worker reads the microphone from a SharedArrayBuffer. -->
 	a { color: var(--accent); }
 	.layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; margin-top: 20px; }
 	@media (max-width: 760px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+	main > .panel { margin-top: 20px; }
+	.switcher { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+	.switcher h2 { margin: 0 8px 0 0; }
+	.switcher button { padding: .3rem .9rem; background: transparent; color: var(--accent); }
+	.switcher button[aria-pressed=true] { background: var(--accent); color: var(--accent-fg); }
+	.commands { max-height: 32rem; overflow: auto; }
+	.commands td:first-child { width: 55%; }
+	.commands td:last-child { overflow-wrap: anywhere; }
+	.commands small { color: var(--muted); font-weight: normal; }
+	#say details { margin-top: 12px; }
 	.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
 	fieldset { border: none; margin: 0 0 12px; padding: 0; }
 	legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
@@ -68,9 +81,9 @@ Pages): the worker reads the microphone from a SharedArrayBuffer. -->
 	This page runs Caster's own code, with Dragonfly's Kaldi engine,
 	<a href="https://github.com/daanzu/kaldi-active-grammar">kaldi-active-grammar</a> and its
 	English model, entirely in your browser, compiled to WebAssembly, so your audio never leaves
-	your computer. Instead of pressing keys, it shows you what Caster would press.</p>
+	your computer. Instead of pressing keys in your own programs, it shows you what Caster would
+	press, and presses it in an imitation of one.</p>
 
-	<div class="layout">
 		<section class="panel" aria-labelledby="listen-heading">
 			<h2 id="listen-heading">Listen</h2>
 			<fieldset id="dictation">
@@ -89,13 +102,30 @@ Pages): the worker reads the microphone from a SharedArrayBuffer. -->
 			</div>
 			<progress id="progress" hidden></progress>
 			<div id="level" hidden><div></div></div>
+		</section>
+
+		<section class="panel" aria-labelledby="app-heading">
+			<div class="switcher" id="switcher">
+				<h2 id="app-heading">In front</h2>
+			</div>
+			<p class="lede" id="no-app">No application is in front, so only the commands that work
+			everywhere are active.</p>
+			<div id="apps"></div>
+		</section>
+
+	<div class="layout">
+		<section class="panel" aria-labelledby="heard-heading">
+			<h2 id="heard-heading">What Caster heard</h2>
 			<p class="empty" id="empty">What Caster hears will appear here, with the keys it
-			presses. Try “<b>numb forty two</b>”, then pause.</p>
+			presses. Try “<b>new tab</b>”, then pause.</p>
 			<ul id="feed"></ul>
 		</section>
 
-		<section class="panel" aria-labelledby="say-heading">
+		<section class="panel" id="say" aria-labelledby="say-heading">
 			<h2 id="say-heading">Things to say</h2>
+			<div id="app-commands"></div>
+			<details id="general" open>
+			<summary>Commands that work everywhere</summary>
 			<p class="lede">A few of Caster's commands. Pause after each; most can also be chained.</p>
 			<table>
 				<tr><td>arch brov char</td><td>a b c</td></tr>
@@ -114,6 +144,7 @@ Pages): the worker reads the microphone from a SharedArrayBuffer. -->
 			</table>
 			<p class="lede">See <a href="https://caster.readthedocs.io/">Caster's documentation</a>
 			for the rest.</p>
+			</details>
 		</section>
 	</div>
 
@@ -134,11 +165,20 @@ Pages): the worker reads the microphone from a SharedArrayBuffer. -->
 		<a id="model-link" href="#">Hugging Face</a>, where its model card says how each file was
 		made. Its dictation graph, which recognizes free text, is 679 MB, so this page uses smaller
 		ones, compiled from the same language model with fewer word sequences: dictation makes
-		somewhat more mistakes than in Caster itself. The source is
+		somewhat more mistakes than in Caster itself.</p>
+		<p>Caster has rules for particular applications, which are active only while that application
+		is in front. The applications here are imitations: they load no real web pages, and aren't
+		made or endorsed by the makers of the real ones.
+		<a href="https://github.com/torxantenna/numenWeb/blob/main/caster-web/APPS.md">This list</a>
+		says which commands work in them. The source is
 		<a href="https://github.com/torxantenna/numenWeb/tree/main/caster-web">caster-web</a>.</p>
 	</details>
 </main>
 <script type="module">
+import { Desktop } from "./apps/desktop.mjs";
+import { DESK_BYTES, DeskWriter } from "./apps/desk.mjs";
+import { ChromeView } from "./apps/chrome/view.mjs";
+
 const $ = (id) => document.getElementById(id);
 const setStatus = (text) => { $("status").textContent = text; };
 const append = (id, text) => {
@@ -171,6 +211,77 @@ if (!crossOriginIsolated) {
 const RING_SAMPLES = 16000 * 8;
 const audioBuffer = typeof SharedArrayBuffer === "function" ? new SharedArrayBuffer(4 + 2 * RING_SAMPLES) : null;
 const worker = new Worker("worker.mjs", { type: "module" });
+
+// The imitation applications, and what the worker sees of them.
+const VIEWS = { chrome: ChromeView };
+const [apps, coverage] = await Promise.all(
+	["apps/apps.json", "apps/coverage.json"].map(async (url) => (await fetch(url)).json()));
+const desktop = new Desktop(apps);
+const deskBuffer = typeof SharedArrayBuffer === "function" ? new SharedArrayBuffer(DESK_BYTES) : null;
+const desk = deskBuffer && new DeskWriter(deskBuffer);
+const updateDesk = () => desk?.write(desktop);
+const views = new Map();
+
+const elem = (tag, className, ...children) => {
+	const e = document.createElement(tag);
+	if (className) e.className = className;
+	e.append(...children);
+	return e;
+};
+
+function focusApp(id) {
+	desktop.focus(id);
+	updateDesk();
+	for (const b of $("switcher").querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.app === (id ?? ""));
+	for (const [app, { root }] of views) root.hidden = app !== id;
+	$("no-app").hidden = id !== null;
+	$("general").open = id === null;
+	$("app-commands").replaceChildren(...id === null ? [] : appCommands(id));
+}
+
+// "key ctrl+t" three times is "ctrl+t ×3".
+function shortKeys(keys) {
+	const runs = [];
+	for (const k of keys.map((key) => key.replace(/^key /, ""))) {
+		if (runs.at(-1)?.key === k) runs.at(-1).n++;
+		else runs.push({ key: k, n: 1 });
+	}
+	return runs.map(({ key, n }) => (n > 1 ? `${key} ×${n}` : key)).join(", ");
+}
+
+// What to say in an application, from test/coverage.mjs's results.
+function appCommands(id) {
+	const commands = coverage[id];
+	const works = commands.filter((c) => !c.reason);
+	const others = commands.filter((c) => c.reason);
+	const table = elem("table", "", ...works.map((c) => elem("tr", "",
+		elem("td", "", c.say, ...c.unsayable ? [document.createElement("br"), elem("small", "", "can't be heard yet")] : []),
+		elem("td", "", shortKeys(c.keys)))));
+	const list = elem("details", "", elem("summary", "", `Shows its keys only (${others.length})`),
+		elem("table", "", ...others.map((c) => elem("tr", "", elem("td", "", c.spec), elem("td", "", c.reason)))));
+	return [
+		elem("p", "lede", `${works.length} of Caster's ${commands.length} commands for ${desktop.apps.get(id).name} work in the imitation. ` +
+			"Numbers can be left out or changed."),
+		elem("div", "commands", table),
+		list,
+	];
+}
+
+for (const [id, { name, model }] of desktop.apps) {
+	const root = elem("div", "");
+	root.setAttribute("role", "group");
+	root.setAttribute("aria-label", `Imitation of ${name}`);
+	$("apps").append(root);
+	views.set(id, { root, view: new VIEWS[id](root, model, updateDesk) });
+}
+for (const [id, label] of [...apps.map((app) => [app.id, `${app.name} (imitation)`]), [null, "Keys only"]]) {
+	const button = elem("button", "", label);
+	button.dataset.app = id ?? "";
+	button.onclick = () => focusApp(id);
+	$("switcher").append(button);
+}
+focusApp(apps[0].id);
+
 let audio = null; // { ctx, stream }
 let ready = false;
 let lastItem = null;
@@ -234,7 +345,20 @@ worker.onmessage = (e) => {
 		onHeard(m.words);
 		break;
 	case "keys":
+		// Acknowledged whatever happens, since Caster waits for it.
+		try {
+			desktop.press(m.chords);
+			if (desktop.focused) views.get(desktop.focused).view.render();
+		} finally {
+			updateDesk();
+			desk.ack(m.seq);
+		}
 		onKeys(m.keys);
+		break;
+	case "clipboard":
+		desktop.clipboard = m.text;
+		updateDesk();
+		desk.ack(m.seq);
 		break;
 	case "caster":
 		append("caster", m.text);
@@ -320,7 +444,9 @@ $("start").onclick = async () => {
 		started = true;
 		const dictation = document.querySelector("input[name=dictation]:checked").value;
 		$("dictation").disabled = true;
-		worker.postMessage({ type: "start", dictation, audio: audioBuffer });
+		worker.postMessage({
+			type: "start", dictation, audio: audioBuffer, desk: deskBuffer, appRules: apps.flatMap((app) => app.rules),
+		});
 	}
 };
 $("stop").onclick = () => {

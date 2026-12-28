@@ -3,6 +3,9 @@
 #
 # 1. Caster with Dragonfly's text engine, which parses typed phrases as if they
 #    had been spoken.
+#    Then the same with the imitation of Chrome in front, whose commands are
+#    only active there, and test/coverage.mjs, which checks what each command
+#    does in the imitation applications, and that APPS.md is up to date.
 # 2. Caster with Dragonfly's Kaldi engine, recognizing test/wav/*.wav (the same
 #    phrases, synthesized with espeak-ng), with each dictation graph in
 #    dist/dictation.
@@ -51,6 +54,18 @@ heard: lease ross
 keys: key Left | key Right" "$(node "$HERE/test/run.mjs" "$DIST" text \
 	"numb forty two" "say hello world" "sauce" "arch brov char" "dot tau com" "lease ross" 2>/dev/null)"
 
+check "no application" "heard: (nothing)
+keys: 
+heard: sauce
+keys: key Up" "$(node "$HERE/test/run.mjs" "$DIST" text "new tab three" "sauce" 2>/dev/null)"
+
+check chrome "heard: new tab three
+keys: key ctrl+t | key ctrl+t | key ctrl+t
+heard: sauce
+keys: key Up" "$(APP=chrome node "$HERE/test/run.mjs" "$DIST" text "new tab three" "sauce" 2>/dev/null)"
+
+check coverage "" "$(node "$HERE/test/coverage.mjs" "$DIST" --check 2>&1 >/dev/null)"
+
 W="$HERE/test/wav"
 KALDI_EXPECTED="heard: numb forty two
 keys: type 42
@@ -72,6 +87,14 @@ for graph in "$DIST"/dictation/Dictation-pruned-*.fst; do
 		"$W/arch-brov-char.wav" "$W/dot-tau-com.wav" "$W/lease-ross.wav" 2>/dev/null)"
 done
 
+check "kaldi, chrome" "heard: numb forty two
+keys: type 42
+heard: new tab
+keys: key ctrl+t
+heard: google that
+keys: key ctrl+c | key ctrl+t | key ctrl+v | key Return" "$(APP=chrome node "$HERE/test/run.mjs" "$DIST" kaldi \
+	"$W/numb-forty-two.wav" "$W/new-tab.wav" "$W/google-that.wav" 2>/dev/null)"
+
 check listen "$KALDI_EXPECTED" "$(node "$HERE/test/run.mjs" "$DIST" listen \
 	"$W/numb-forty-two.wav" "$W/say-hello-world.wav" "$W/sauce.wav" \
 	"$W/arch-brov-char.wav" "$W/dot-tau-com.wav" "$W/lease-ross.wav" 2>/dev/null)"
@@ -84,6 +107,9 @@ keys: type hello world
 heard: sauce
 keys: key Up
 heard: lease ross
-keys: key Left | key Right" "$(DICTATION=3e-7 node "$HERE/test/test-browser.mjs" "$DIST/site" "$DIST/hf" \
-		"$W/numb-forty-two.wav" "$W/say-hello-world.wav" "$W/sauce.wav" "$W/lease-ross.wav" 2>/dev/null)"
+keys: key Left | key Right
+heard: new tab
+keys: key ctrl+t" "$(DICTATION=3e-7 node "$HERE/test/test-browser.mjs" "$DIST/site" "$DIST/hf" \
+		"$W/numb-forty-two.wav" "$W/say-hello-world.wav" "$W/sauce.wav" "$W/lease-ross.wav" \
+		"$W/new-tab.wav" 2>/dev/null)"
 fi

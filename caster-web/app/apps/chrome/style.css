@@ -1,0 +1,59 @@
+/* The imitation of Chrome (view.mjs), in the page's colours (index.html). */
+.chrome { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--panel); font-size: .9rem; outline-offset: 2px; }
+.chrome:focus-visible { outline: 2px solid var(--accent); }
+.chrome button { font: inherit; color: inherit; background: none; border: none; border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+.chrome button:hover:not(:disabled) { background: var(--key-bg); }
+.chrome button:disabled { opacity: .35; cursor: default; }
+.chrome .c-icon { min-width: 28px; min-height: 28px; font-size: 1.05rem; line-height: 1; flex: none; }
+.chrome .c-main { background: var(--accent); color: var(--accent-fg); padding: 4px 14px; }
+.chrome .c-main:hover:not(:disabled) { background: var(--accent); opacity: .9; }
+.chrome .c-plain { border: 1px solid var(--line); }
+.chrome mark { background: var(--select); color: inherit; }
+.chrome mark.found { background: var(--found); }
+.chrome mark.current { background: var(--found-now); color: #1d1d1f; }
+.c-closed { min-height: 24rem; display: grid; place-content: center; justify-items: center; }
+.c-windows { padding: 4px 10px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: .8rem; }
+.chrome .c-window { border: 1px solid var(--line); margin: 0 4px; }
+.c-tabs { display: flex; align-items: end; gap: 2px; padding: 6px 8px 0; background: var(--strip); }
+.c-tab { display: flex; align-items: center; min-width: 0; flex: 0 1 13rem; border-radius: 8px 8px 0 0; }
+.c-tab.active { background: var(--panel); flex-shrink: .3; }
+.chrome .c-tab-title { flex: 1; min-width: 0; text-align: left; padding: 6px 4px 6px 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.c-tab:not(.active) .c-tab-title { color: var(--muted); }
+.c-toolbar { display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.c-field { flex: 1; min-width: 0; min-height: 32px; padding: 4px 12px; border-radius: 16px; background: var(--strip); overflow: hidden; white-space: pre; cursor: text; line-height: 24px; }
+.c-field.focused { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--panel); }
+.c-placeholder { color: var(--muted); }
+.c-caret { display: inline-block; width: 1px; height: 1.1em; margin-right: -1px; vertical-align: text-bottom; background: var(--fg); animation: c-blink 1s step-end infinite; }
+@keyframes c-blink { 50% { opacity: 0; } }
+.c-bookmarks { display: flex; gap: 4px; padding: 3px 8px; border-bottom: 1px solid var(--line); overflow: hidden; }
+.c-bookmarks.focused { outline: 2px solid var(--accent); outline-offset: -2px; }
+.chrome .c-bookmark { white-space: nowrap; font-size: .8rem; }
+.c-body { position: relative; display: flex; height: 21rem; }
+.c-page { flex: 1; min-width: 0; overflow: auto; padding: 16px 24px; }
+.c-page h1 { font-size: 1.6em; margin: 0 0 .5em; }
+.c-page h2 { font-size: 1.2em; margin: 1em 0 .5em; }
+.c-page p { margin: 0 0 .7em; max-width: 44em; overflow-wrap: anywhere; }
+.c-page.source { font-family: ui-monospace, monospace; }
+.c-page.reloaded-0 { animation: c-load0 .4s; }
+.c-page.reloaded-1 { animation: c-load1 .4s; }
+@keyframes c-load0 { from { opacity: 0; } }
+@keyframes c-load1 { from { opacity: 0; } }
+.c-link { color: var(--accent); text-decoration: underline; cursor: pointer; }
+.c-link.focused { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+.c-page .c-newtab { font-size: 1.6em; text-align: center; margin: 3em auto; color: var(--muted); }
+.c-note { color: var(--muted); font-size: .85em; }
+.c-devtools { flex: 0 0 38%; min-width: 0; border-left: 1px solid var(--line); padding: 10px; overflow: auto; }
+.chrome .c-devtools pre { max-height: none; }
+.c-find, .c-dialog, .c-zoom, .c-toast { position: absolute; z-index: 1; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 16px rgb(0 0 0 / .2); }
+.c-find { top: 0; right: 16px; width: min(22rem, calc(100% - 32px)); display: flex; align-items: center; gap: 4px; padding: 4px 6px; }
+.c-dialog { top: 6px; right: 8px; width: min(18rem, calc(100% - 16px)); max-height: calc(100% - 12px); overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.c-dialog p { margin: 0; }
+.c-dialog .c-field { flex: none; border-radius: 6px; }
+.c-buttons { display: flex; justify-content: end; gap: 8px; }
+.c-menu { padding: 6px; gap: 0; }
+.chrome .c-menu button { text-align: left; padding: 4px 10px; }
+.chrome .c-menu button.chosen { background: var(--accent); color: var(--accent-fg); }
+.c-zoom { bottom: 8px; right: 16px; padding: 2px 10px; }
+.c-toast { top: 8px; left: 50%; transform: translateX(-50%); padding: 6px 14px; white-space: nowrap; }
+.chrome.incognito { background: #28282d; color: #ececee; color-scheme: dark; --fg: #ececee; --panel: #28282d; --strip: #17171a; --muted: #a9a9b2; --line: #45454e; --accent: #8fb0ff; --accent-fg: #111216; --key-bg: #3a3a42; --select: #3d5a9e; --found: #6b5a1c; }
+@media (prefers-reduced-motion: reduce) { .c-page, .c-caret { animation: none !important; } }

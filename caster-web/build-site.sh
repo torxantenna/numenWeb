@@ -5,6 +5,7 @@
 #   ./build-site.sh
 #
 #   index.html, worker.mjs, mic-worklet.js   the page (app/)
+#   apps/                                    the imitation applications (app/apps/)
 #   coi-serviceworker.js                     makes the page cross-origin isolated
 #   brotli-decode.js                         Google's Brotli decoder
 #   pyodide-lock.json                        Pyodide's lock file, with its packages'
@@ -53,7 +54,7 @@ PYODIDE="$HERE/node_modules/pyodide"
 
 rm -rf "$SITE"
 mkdir -p "$SITE/wheels"
-cp "$HERE"/app/* "$SITE/"
+cp -r "$HERE"/app/* "$SITE/"
 cp "$HERE/node_modules/coi-serviceworker/coi-serviceworker.js" "$SITE/"
 
 curl --fail --location --silent --show-error -o "$SITE/brotli-decode.js" \

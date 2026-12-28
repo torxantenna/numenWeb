@@ -89,3 +89,20 @@ index 65fc94d..a0a1ae3 100644
          _log.warning("The Python environment is 32-bit.  Kaldi requires a "
                       "64-bit Python environment.")
          return False
+diff --git a/dragonfly/windows/clipboard.py b/dragonfly/windows/clipboard.py
+index c1b9935..b6626c3 100644
+--- a/dragonfly/windows/clipboard.py
++++ b/dragonfly/windows/clipboard.py
+@@ -38,6 +38,12 @@ elif sys.platform == "darwin":
+     from dragonfly.windows.pyperclip_clipboard  import \
+         PyperclipClipboard as Clipboard
+ 
++elif sys.platform == "emscripten":
++    # Web browsers, under Pyodide.  The page provides pyperclip's copy() and
++    # paste() functions.
++    from dragonfly.windows.pyperclip_clipboard  import \
++        PyperclipClipboard as Clipboard
++
+ elif IS_X11:
+     from dragonfly.windows.x11_clipboard        import \
+         XselClipboard as Clipboard

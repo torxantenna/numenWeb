@@ -1,5 +1,6 @@
 #!/bin/sh
-# Adds pronunciations for the words in Caster's grammars that the model's
+# Adds pronunciations for the words in Caster's grammars, those for the
+# applications the page imitates included (app/apps/apps.json), that the model's
 # lexicon lacks, to OUTDIR/model/user_lexicon.txt, as native Caster does the
 # first time it starts with the Kaldi engine:
 #
@@ -48,16 +49,20 @@ for f in dragonfly Caster caster_web.py; do
 	ln -s "$OUT/python/$f" "$PYPATH/$f"
 done
 
-HOME="$WORK/lexicon-home" "$VENV/bin/python" -I - "$PYPATH" "$OUT/model" "$WORK/lexicon-tmp" <<'EOF'
-import os, sys
-path, model_dir, tmp_dir = sys.argv[1:]
+HOME="$WORK/lexicon-home" "$VENV/bin/python" -I - "$PYPATH" "$OUT/model" "$WORK/lexicon-tmp" \
+	"$HERE/app/apps/apps.json" <<'EOF'
+import json, os, sys
+path, model_dir, tmp_dir, apps_json = sys.argv[1:]
 sys.path.insert(0, path)
 os.makedirs(os.environ["HOME"], exist_ok=True)
 import caster_web
+# The rules for the applications the page imitates, so their words are added too.
+with open(apps_json) as f:
+    app_rules = [rule for app in json.load(f) for rule in app["rules"]]
 # As a native installation runs it: KAG adds missing words with g2p_en.
 caster_web.start("kaldi", on_keys=lambda e: None, on_print=lambda s: None,
                  caster_dir=os.path.join(path, "Caster"), model_dir=model_dir,
-                 tmp_dir=tmp_dir, lazy_compilation=False,
+                 tmp_dir=tmp_dir, lazy_compilation=False, app_rules=app_rules,
                  auto_add_to_user_lexicon=True)
 with open(os.path.join(model_dir, "user_lexicon.txt")) as f:
     words = sorted({line.split()[0] for line in f if line.strip()})

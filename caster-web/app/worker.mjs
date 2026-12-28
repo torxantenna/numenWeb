@@ -6,19 +6,29 @@
 // messages.
 //
 // Messages from the page:
-//   { type: "start", dictation, audio }   dictation: a key of DICTATION below;
-//                                         audio: the SharedArrayBuffer
+//   { type: "start", dictation, audio, desk, appRules }
+//                                         dictation: a key of DICTATION below;
+//                                         audio: the SharedArrayBuffer;
+//                                         desk: another, with the window in
+//                                         front and the clipboard (see
+//                                         apps/desk.mjs); appRules: the names
+//                                         of the applications' rules
 // Messages to the page:
 //   { type: "progress", loaded, total }   bytes downloaded
 //   { type: "status", text }              what it's doing
 //   { type: "ready" }                     Caster is listening
 //   { type: "heard", words }              a recognition (words: null if
 //                                         nothing matched)
-//   { type: "keys", keys }                keys Caster pressed, as "type 42",
-//                                         "key ctrl+c" and so on
+//   { type: "keys", keys, chords, seq }   keys Caster pressed, as "type 42",
+//                                         "key ctrl+c" and so on, and as
+//                                         caster_web.key_chords has them
+//   { type: "clipboard", text, seq }      Caster set the clipboard. The page
+//                                         acknowledges these two, by seq
 //   { type: "caster", text }              a message Caster would show in its HUD
 //   { type: "log", text }                 Python's output
 //   { type: "error", msg }
+
+import { DeskReader } from "./apps/desk.mjs";
 
 // The dictation graphs the page offers, as their files in the model repository.
 const DICTATION = {
@@ -162,7 +172,7 @@ function blockReader(sab) {
 	};
 }
 
-async function start({ dictation, audio }) {
+async function start({ dictation, audio, desk, appRules }) {
 	status("Downloading…");
 	const site = await (await fetch("site.json")).json();
 	const graph = site.model.files[DICTATION[dictation]];
@@ -213,6 +223,9 @@ async function start({ dictation, audio }) {
 	status("Starting Caster…");
 	py.globals.set("post_json", (json) => post(JSON.parse(json)));
 	py.globals.set("read_block", blockReader(audio));
+	const reader = new DeskReader(desk, post);
+	py.globals.set("read_desk", () => JSON.stringify(reader.read()));
+	py.globals.set("request_json", (json) => reader.request(JSON.parse(json)));
 	py.runPython(`
 import json, os, sys
 os.environ["HOME"] = "/home/caster"
@@ -223,11 +236,27 @@ import caster_web
 def send(**message):
     post_json(json.dumps(message))
 
+def on_keys(events):
+    chords = caster_web.key_chords(events)
+    request_json(json.dumps(dict(type="keys", keys=caster_web.key_names(chords), chords=chords)))
+
+class Desk(caster_web.Desk):
+    def foreground(self):
+        desk = json.loads(read_desk())
+        return (desk["executable"], desk["title"])
+
+    def get_clipboard(self):
+        return json.loads(read_desk())["clipboard"]
+
+    def set_clipboard(self, text):
+        request_json(json.dumps(dict(type="clipboard", text=text)))
+
 engine = caster_web.start(
     "kaldi",
-    on_keys=lambda events: send(type="keys", keys=caster_web.key_names(events)),
+    on_keys=on_keys,
     on_print=lambda text: send(type="caster", text=text.strip()),
     on_heard=lambda words: send(type="heard", words=words),
+    app_rules=json.loads(${JSON.stringify(JSON.stringify(appRules))}), desk=Desk(),
     model_dir=${JSON.stringify(MODEL_DIR)}, tmp_dir=${JSON.stringify(MODEL_DIR + "/cache")},
     lazy_compilation=False)
 `);

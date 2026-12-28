@@ -15,7 +15,10 @@ Caster isn't really Windows-only. Its CI tests it on Linux and macOS, and on
 Linux it uses Dragonfly's Kaldi engine. What is Windows-specific is the Dragon
 and Windows Speech Recognition engines, keyboard and mouse output, window
 management, AutoHotkey helpers and some application rules. As in Numen's web
-demo, a page shows the keys instead of pressing them.
+demo, a page shows the keys instead of pressing them. It also presses them in an
+imitation of the application in front, so Caster's rules for that application
+can be tried: so far Chrome (see [APPS.md](APPS.md) for which commands work, and
+which applications come next).
 
 ## Results
 
@@ -114,6 +117,65 @@ expect it:
   5.6 s to load, with NLTK's current `averaged_perceptron_tagger_eng` data,
   `jaraco.functools` and an `os.geteuid` stand-in. It would only be needed to
   add words in the browser.)
+
+- **Windows and the clipboard.** Where Dragonfly doesn't know the platform, it
+  uses a stand-in for the window in front, with no title or executable, and has
+  no clipboard. `caster_web.start()` takes a "desk" that supplies both (see
+  below).
+
+### Imitation applications
+
+Caster's rules for an application are active only while its window is in front,
+and most aren't enabled by default. `caster_web.start(app_rules=...)` enables
+some, by adding them to the rules Caster enables when it has no settings yet.
+Dragonfly asks which window is in front at the start of each utterance, so the
+page can change it at any time by changing the answer: "new tab" is a command
+only while Chrome is in front.
+
+The applications are in `app/apps/`:
+
+```
+apps.json        the applications: Caster's rules for each, and its executable
+desktop.mjs      which one is in front, and the clipboard
+desk.mjs         shows those to the worker, through a SharedArrayBuffer
+textfield.mjs    a text field: caret, selection and editing keys
+coverage.json    which commands work, written by test/coverage.mjs
+chrome/
+├── model.mjs    windows, tabs and so on, and what each key does to them
+├── sites.mjs    the made-up pages it shows; nothing comes from the network
+├── view.mjs     draws the model, and passes it clicks and typing
+└── style.css
+```
+
+A model has no DOM, so the tests run it in Node with Caster. It imitates the
+real application's shortcuts, not Caster's intentions: Caster's "duplicate tab"
+presses alt+c to copy the address, which does nothing in Chrome, so it doesn't
+work in the imitation either.
+
+The worker can't take messages while it listens (see "The page"), so the page
+writes the window in front and the clipboard to a SharedArrayBuffer. Some
+commands press ctrl+c and then read the clipboard, as "google that" does. So
+the worker waits, for up to a second, until the page has dealt with each batch
+of keys.
+
+To add an application:
+
+1. Add it to `apps.json`, and write its model and view. Add them to `MODELS` in
+   `desktop.mjs` and `VIEWS` in `index.html`, and its style sheet to
+   `index.html`.
+2. Write `test/apps/ID.mjs`: for each of its commands, what to say and what it
+   should do, or why it isn't covered.
+3. Run `node test/coverage.mjs dist`, which says each phrase to Caster, checks
+   the result, and writes `coverage.json` and `APPS.md`. It fails if a command
+   is missing from `test/apps/ID.mjs`, so an update of Caster can't add one
+   unnoticed.
+
+Words the published model lacks can't be heard until it's built and uploaded
+again: for Chrome, "prev" and "caret" (`test/apps/unsayable.json`). KAG ignores
+the phrases that have them, and the rest work. `build-lexicon.sh` enables the
+applications' rules, so the next build will have them. A rule that isn't in the
+model's cache is compiled when the page starts; for Chrome's that took about
+0.1 s in a native test.
 
 ### The model
 
@@ -223,7 +285,8 @@ All small, and all likely to be wanted upstream:
 - **Caster** (`caster-errno-enoent.patch`): compares error numbers with
   `errno.ENOENT` instead of 2, its value on Linux and Windows. In Emscripten
   it's 44, so Caster didn't create its settings files on first run.
-- **Dragonfly** (`dragonfly-web.patch`): adds the web keyboard. Its Kaldi engine
+- **Dragonfly** (`dragonfly-web.patch`): adds the web keyboard, and uses its
+  pyperclip clipboard, whose functions the page supplies. Its Kaldi engine
   refuses to run on 32-bit Python, because KAG's binaries are 64-bit; that
   doesn't apply to a wasm32 build of KAG.
 - **KAG** (`kag-web.patch`): recognizes the Emscripten platform, and finds its
@@ -256,7 +319,9 @@ from `app/`:
 
 ```
 index.html          the page: a choice of dictation graph, "Start listening",
-                    what Caster heard and the keys it pressed, its messages
+                    the application in front, what Caster heard and the keys
+                    it pressed, its messages
+├── apps/           the imitation applications (above)
 ├── mic-worklet.js  AudioWorklet: the microphone, resampled to 16 kHz 16-bit
 │                   mono (Numen's resampler), written to a ring buffer in a
 │                   SharedArrayBuffer
@@ -346,9 +411,9 @@ settings (Settings, Pages, Source: GitHub Actions).
   memory (the worker uses about 550–700 MB, besides the downloads).
 - **Things to say.** The page lists a few commands, checked with the text
   engine. The full list could be made from Caster's grammars at build time.
-- **Typing on the page.** The keys could also be typed into a text box.
-  Caster's application-specific rules could be shown by pretending a window is
-  in front.
+- **More applications.** [APPS.md](APPS.md) has the ones to imitate next.
+- **The mouse.** Dragonfly has no mouse here, so commands that click, such as
+  "new tab that", fail.
 
 ## Building
 
@@ -391,7 +456,8 @@ without the model, which the page downloads from Hugging Face.
 ./test.sh
 ```
 
-Runs the phrases in the table above through Caster with Dragonfly's text engine,
+Checks the commands of the imitation applications (`test/coverage.mjs`, above),
+and runs the phrases in the table above through Caster with Dragonfly's text engine,
 which takes typed phrases, and with the Kaldi engine, which recognizes
 `test/wav/`: once with each dictation graph, once as one stream through
 `caster_web.listen()`, and, if `dist/site` and `dist/hf` are built, through the
@@ -399,7 +465,7 @@ page in headless Chromium (`test/test-browser.mjs`), which also checks that a
 reload takes the model from the cache. Each checks what Caster heard and the
 keys it pressed. The test runner, `test/run.mjs`, also prints timings and
 Caster's messages to stderr; `DICTATION` chooses the graph (a θ, or `full` for
-the model's own):
+the model's own), and `APP=chrome` puts that application in front:
 
 ```bash
 node test/run.mjs dist kaldi test/wav/sauce.wav
@@ -423,6 +489,8 @@ Python for Piper, and makes its audio in `work/dictation-test`.
 | Path | What it is |
 |---|---|
 | `app/` | The page, its worker and its AudioWorklet |
+| `app/apps/` | The imitation applications |
+| `APPS.md` | Which applications there are, and which of their commands work |
 | `caster_web.py` | Starts Caster under Pyodide, supplying what a browser lacks, and listens |
 | `kag-wasm/build.sh` | Builds `libkaldi-dragonfly.so`, dependencies included, at pinned revisions |
 | `build-wheels.sh` | Python packages Pyodide doesn't include, and webrtcvad built for it |
@@ -437,7 +505,7 @@ Python for Piper, and makes its audio in `work/dictation-test`.
 | `huggingface/README.md` | The model card |
 | `tools/` | Renormalizing the language model, and compiling a dictation graph |
 | `patches/` | The patches described above |
-| `test/` | The test runners (Node and Chromium), recordings and the script that makes them, and the dictation test |
+| `test/` | The test runners (Node and Chromium), recordings and the script that makes them, the checks of the applications' commands (`apps/`, `coverage.mjs`), and the dictation test |
 | `package.json` | Pyodide and coi-serviceworker |
 
 ## Licences

@@ -1,0 +1,425 @@
+{
+	"chrome": [
+		{
+			"rule": "ChromeRule",
+			"spec": "(new window|win new)",
+			"say": "new window",
+			"keys": [
+				"key ctrl+n"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "(new incognito window | incognito)",
+			"say": "new incognito window",
+			"keys": [
+				"key ctrl+shift+n"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "new tab [<n>]|tab new [<n>]",
+			"say": "new tab three",
+			"keys": [
+				"key ctrl+t",
+				"key ctrl+t",
+				"key ctrl+t"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "reopen tab [<n>]|tab reopen [<n>]",
+			"say": "reopen tab two",
+			"keys": [
+				"key ctrl+shift+t",
+				"key ctrl+shift+t"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "close tab [<n>]|tab close [<n>]",
+			"say": "tab close two",
+			"keys": [
+				"key ctrl+w",
+				"key ctrl+w"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "win close|close all tabs",
+			"say": "win close",
+			"keys": [
+				"key ctrl+shift+w"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "(next|forward) tab [<n>]|tab (right|sauce) [<n>]",
+			"say": "forward tab two",
+			"keys": [
+				"key ctrl+Tab",
+				"key ctrl+Tab"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "(back|previous) tab [<n>]|tab (left|lease) [<n>]",
+			"say": "back tab two",
+			"keys": [
+				"key ctrl+shift+Tab",
+				"key ctrl+shift+Tab"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "new tab that",
+			"reason": "Clicks with the mouse, which the page doesn't have yet."
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "go (back|prev|prior|previous) [<n>]",
+			"say": "go back two",
+			"keys": [
+				"key alt+Left",
+				"key alt+Left"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "go (next|forward) [<n>]",
+			"say": "go next two",
+			"keys": [
+				"key alt+Right",
+				"key alt+Right"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "zoom in [<n>]",
+			"say": "zoom in two",
+			"keys": [
+				"key ctrl++",
+				"key ctrl++"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "zoom out [<n>]",
+			"say": "zoom out two",
+			"keys": [
+				"key ctrl+-",
+				"key ctrl+-"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "zoom reset",
+			"say": "zoom reset",
+			"keys": [
+				"key ctrl+0"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "(hard refresh|super refresh)",
+			"say": "hard refresh",
+			"keys": [
+				"key ctrl+F5"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "find (next|forward) [match] [<n>]",
+			"say": "find next match two",
+			"keys": [
+				"key ctrl+g",
+				"key ctrl+g"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "find (back|prev|prior|previous) [match] [<n>]",
+			"say": "find back match",
+			"keys": [
+				"key ctrl+shift+g"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "[toggle] caret browsing",
+			"say": "toggle caret browsing",
+			"keys": [
+				"key F7"
+			],
+			"unsayable": true
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "[go] home [page]",
+			"say": "go home page",
+			"keys": [
+				"key alt+Home"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "[show] history",
+			"say": "show history",
+			"keys": [
+				"key ctrl+h"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "address bar",
+			"say": "address bar",
+			"keys": [
+				"key ctrl+l"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "[show] downloads",
+			"say": "show downloads",
+			"keys": [
+				"key ctrl+j"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "[add] bookmark",
+			"say": "add bookmark",
+			"keys": [
+				"key ctrl+d"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "bookmark all [tabs]",
+			"say": "bookmark all tabs",
+			"keys": [
+				"key ctrl+shift+d"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "[show] bookmarks",
+			"say": "show bookmarks",
+			"keys": [
+				"key ctrl+shift+o"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "[toggle] full screen",
+			"say": "toggle full screen",
+			"keys": [
+				"key F11"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "(show|view) page source",
+			"say": "show page source",
+			"keys": [
+				"key ctrl+u"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "resume",
+			"reason": "The imitation's developer tools have no debugger."
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "step over",
+			"reason": "The imitation's developer tools have no debugger."
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "step into",
+			"reason": "The imitation's developer tools have no debugger."
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "step out",
+			"reason": "The imitation's developer tools have no debugger."
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "(duplicate tab|tab duple)",
+			"reason": "Caster presses alt+c, which doesn't copy the address, so it pastes whatever was on the clipboard."
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "(duplicate window|win duple)",
+			"reason": "Caster presses alt+c, which doesn't copy the address, so it pastes whatever was on the clipboard."
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "[show] (menu | three dots)",
+			"say": "show menu",
+			"keys": [
+				"key alt+f"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "[show] settings",
+			"say": "show settings",
+			"keys": [
+				"key alt+f",
+				"type s"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "[show chrome] task manager",
+			"say": "show chrome task manager",
+			"keys": [
+				"key shift+Escape"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "(clear history|clear browsing data)",
+			"say": "clear history",
+			"keys": [
+				"key ctrl+shift+Delete"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "[show] developer tools",
+			"say": "show developer tools",
+			"keys": [
+				"key ctrl+shift+i"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "checkout [this] pull request [locally]",
+			"reason": "Runs git on your computer, on the pull request the browser shows."
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "update [this] pull request [locally]",
+			"reason": "Runs git on your computer, on the pull request the browser shows."
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "IRC identify",
+			"say": "IRC identify",
+			"keys": [
+				"type /msg NickServ identify PASSWORD"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "tab <m>|<nth> tab",
+			"say": "tab three",
+			"keys": [
+				"key ctrl+3"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "last tab",
+			"say": "last tab",
+			"keys": [
+				"key ctrl+9"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "second last tab",
+			"say": "second last tab",
+			"keys": [
+				"key ctrl+9",
+				"key ctrl+shift+Tab"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "switch focus [<n>]",
+			"say": "switch focus two",
+			"keys": [
+				"key F6",
+				"key F6"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "[toggle] bookmark bar",
+			"say": "toggle bookmark bar",
+			"keys": [
+				"key ctrl+shift+b"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "switch user",
+			"say": "switch user",
+			"keys": [
+				"key ctrl+shift+m"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "focus notification",
+			"reason": "The imitation has no notifications."
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "allow notification",
+			"reason": "The imitation has no notifications."
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "deny notification",
+			"reason": "The imitation has no notifications."
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "google that",
+			"say": "google that",
+			"keys": [
+				"key ctrl+c",
+				"key ctrl+t",
+				"key ctrl+v",
+				"key Return"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "wikipedia that",
+			"say": "wikipedia that",
+			"keys": [
+				"key ctrl+c",
+				"key ctrl+t",
+				"type https://en.wikipedia.org/w/index.php?search=",
+				"key ctrl+v",
+				"key Return"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "[show] (extensions|plugins)",
+			"say": "show extensions",
+			"keys": [
+				"key alt+f",
+				"type le",
+				"key Return"
+			]
+		},
+		{
+			"rule": "ChromeRule",
+			"spec": "more tools",
+			"say": "more tools",
+			"keys": [
+				"key alt+f",
+				"type l"
+			]
+		}
+	]
+}

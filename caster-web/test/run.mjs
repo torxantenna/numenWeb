@@ -21,22 +21,21 @@
 //   heard: numb forty two
 //   keys: type 42
 //
+// APP=chrome puts that imitation application (app/apps/) in front, so Caster's
+// rules for it are active, and presses the keys in it. By default there's none.
+//
 // Caster's own messages and timings go to stderr.
-import { loadPyodide } from "pyodide";
 import fs from "node:fs";
 import path from "node:path";
+import { loadCaster } from "./caster.mjs";
 
 const [dist, mode, ...inputs] = process.argv.slice(2);
 const engine = mode === "text" ? "text" : "kaldi";
 const err = (s) => process.stderr.write(s + "\n");
 const t0 = Date.now();
-const py = await loadPyodide({ stdout: err, stderr: err });
-const mount = (host, at) => {
-	py.FS.mkdirTree(at);
-	py.FS.mount(py.FS.filesystems.NODEFS, { root: fs.realpathSync(host) }, at);
-};
-mount(path.join(dist, "python"), "/python");
-mount(path.join(dist, "wheels"), "/wheels");
+const { py, desktop, mount } = await loadCaster(dist, err);
+err(`pyodide ready in ${Date.now() - t0} ms`);
+if (process.env.APP) desktop.focus(process.env.APP);
 
 if (engine === "kaldi") {
 	// /model has links to the model's files, and to the chosen dictation graph,
@@ -72,14 +71,6 @@ if (engine === "kaldi") {
 	py.FS.symlink(graph, "/model/Dictation.fst");
 	for (const dir of new Set(inputs.map((f) => path.dirname(path.resolve(f))))) mount(dir, dir);
 }
-await py.loadPackage(["micropip", "cffi", "numpy", "six", "packaging", "regex", "future", "setuptools"],
-	{ messageCallback: () => {} });
-await py.runPythonAsync(`
-import micropip, os
-await micropip.install(["emfs:/wheels/" + w for w in os.listdir("/wheels")], deps=False)
-`);
-err(`pyodide ready in ${Date.now() - t0} ms`);
-
 // For "listen": the files' samples (16 kHz, 16-bit mono, after a 44-byte WAV
 // header), with half a second of silence after each, given out in 10 ms
 // blocks. Every fifth call has nothing yet, as when audio hasn't arrived.
@@ -110,16 +101,11 @@ py.globals.set("out", (s) => process.stdout.write(s + "\n"));
 py.globals.set("read_block", mode === "listen" ? audioSource(inputs) : null);
 try {
 	await py.runPythonAsync(`
-import os, sys, time, logging, wave
-os.environ["HOME"] = "/home/caster"
-os.makedirs("/home/caster", exist_ok=True)
-sys.path.insert(0, "/python")
-logging.basicConfig(level=logging.ERROR)
-import caster_web
+import os, time, wave
 
 keys = []
 def on_keys(events):
-    keys.extend(caster_web.key_names(events))
+    keys.extend(press(events))
 
 def on_heard(words):
     if MODE == "listen" and keys:  # the keys of the recognition before
@@ -129,8 +115,7 @@ def on_heard(words):
 
 t = time.time()
 options = dict(model_dir="/model", tmp_dir="/model/cache", lazy_compilation=False) if MODE != "text" else {}
-engine = caster_web.start("text" if MODE == "text" else "kaldi", on_keys=on_keys,
-                          on_print=lambda s: print("  [caster]", s.strip()), on_heard=on_heard, **options)
+engine = start("text" if MODE == "text" else "kaldi", on_keys=on_keys, on_heard=on_heard, **options)
 print("caster started with the %s engine in %.1f s" % ("text" if MODE == "text" else "kaldi", time.time() - t))
 
 if MODE == "listen":
