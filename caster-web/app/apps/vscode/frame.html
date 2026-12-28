@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Visual Studio Code</title>
+<!-- VS Code's open-source browser build (npm's vscode-web, in ../../vscode/),
+     with a sample project that files/ keeps in memory. view.mjs shows it in a
+     frame, and keys.mjs presses keys in it. -->
+<script src="frame.js"></script>
+<link data-name="vs/workbench/workbench.web.main" rel="stylesheet" href="../../vscode/out/vs/workbench/workbench.web.main.css">
+</head>
+<body></body>
+<script src="../../vscode/out/vs/loader.js"></script>
+<script src="../../vscode/out/vs/webPackagePaths.js"></script>
+<script>configureLoader();</script>
+<script src="../../vscode/out/vs/workbench/workbench.web.main.nls.js"></script>
+<script src="../../vscode/out/vs/workbench/workbench.web.main.js"></script>
+<script src="../../vscode/out/vs/code/browser/workbench/workbench.js"></script>
+</html>

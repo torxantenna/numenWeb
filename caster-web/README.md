@@ -16,8 +16,8 @@ Linux it uses Dragonfly's Kaldi engine. What is Windows-specific is the Dragon
 and Windows Speech Recognition engines, keyboard and mouse output, window
 management, AutoHotkey helpers and some application rules. As in Numen's web
 demo, a page shows the keys instead of pressing them. It also presses them in an
-imitation of the application in front, so Caster's rules for that application
-can be tried: so far Chrome and Git Bash (see [APPS.md](APPS.md) for which commands work, and
+imitation of the application in front (or, for VS Code, the real one), so Caster's rules for that application
+can be tried: so far Chrome, Git Bash and VS Code (see [APPS.md](APPS.md) for which commands work, and
 which applications come next).
 
 ## Results
@@ -158,6 +158,14 @@ gitbash/
 ├── vm.mjs         the machine that bash and git run in
 ├── vm-worker.mjs  runs it in a worker
 └── style.css
+vscode/
+├── frame.html   VS Code itself, in a frame
+├── frame.js     prepares the frame for it: its settings, and what a browser lacks
+├── files/       a VS Code extension with the sample project, kept in memory
+├── keys.mjs     presses Caster's keys in the frame
+├── model.mjs    the window's title, and the keys that wait until it has loaded
+├── view.mjs     loads the frame
+└── style.css
 ```
 
 A model has no DOM, so the tests run it in Node with Caster. It imitates the
@@ -185,6 +193,31 @@ the clock and starts bash, and that the tests ask what a command did.
 Most of Caster's Git Bash commands type something and leave Return to you: say
 "shock".
 
+VS Code isn't an imitation: it's version 1.91.1, built from its open-source code
+(MIT licence) to run in a browser, as the npm package
+[vscode-web](https://www.npmjs.com/package/vscode-web). It isn't Microsoft's
+product, which adds its marketplace and more. It runs in a frame on the same site,
+without a server:
+
+- `frame.js` makes it believe it's on Windows, with a US keyboard, since those are
+  the shortcuts Caster presses, whatever the visitor's computer is. It keeps VS
+  Code's state in memory, so "Start again" does just that.
+- Browsers act only on real keys. So `keys.mjs` sends VS Code the events a
+  keyboard would, and does what it leaves to the browser: typing, editing its text
+  boxes, and the clipboard, which is the page's own. VS Code needs a moment after
+  some keys, so they're pressed one after another, with 40 ms for each command.
+- The sample project has two files that use each other, one with mistakes in it,
+  and one in Markdown. JavaScript's language support works, so "go to definition"
+  does too. There's no terminal, debugger or marketplace, and Markdown previews
+  stay empty, as VS Code wants a web address of their own for them.
+
+| | |
+|---|---|
+| Download, when VS Code is first brought to the front | 7.6 MB gzipped, as GitHub Pages sends it |
+| Until it's ready, from a local server | 1.6 s in Chromium |
+| Memory | about 510 MB, besides Caster's |
+| Size of the site | 60 MB of its 86 MB: mostly VS Code's own extensions, which load only when needed |
+
 The worker can't take messages while it listens (see "The page"), so the page
 writes the window in front and the clipboard to a SharedArrayBuffer. Some
 commands press ctrl+c and then read the clipboard, as "google that" does. So
@@ -201,15 +234,28 @@ To add an application:
 3. Run `node test/coverage.mjs dist`, which says each phrase to Caster, checks
    the result, and writes `coverage.json` and `APPS.md`. It fails if a command
    is missing from `test/apps/ID.mjs`, so an update of Caster can't add one
-   unnoticed.
+   unnoticed. VS Code's checks need a browser, so they press the keys that Caster
+   gave in headless Chromium, in a new VS Code for each, several at a time. That
+   takes about two minutes.
 
 Words the published model lacks can't be heard until it's built and uploaded
-again: for Chrome, "prev" and "caret", and for Git Bash, "init" and "untracked"
-(`test/apps/unsayable.json`). KAG ignores
-the phrases that have them, and the rest work. `build-lexicon.sh` enables the
-applications' rules, so the next build will have them. A rule that isn't in the
-model's cache is compiled when the page starts; for Chrome's that took about
-0.1 s in a native test.
+again. KAG ignores the phrases that have them, and the rest work. `coverage.mjs`
+looks up every word of the applications' commands in the model's lexicon, if the
+model has been built (`dist/web-model`), and keeps the missing ones in
+`test/apps/unsayable.json` and in APPS.md's
+[Words for the next model](APPS.md#words-for-the-next-model). To add them:
+
+1. Run `./build.sh`: `build-lexicon.sh` enables the applications' rules, so it
+   gives their words pronunciations.
+2. Upload `dist/hf` to Hugging Face (`build-hf.sh` says how), and set `HF_COMMIT`
+   in `build-site.sh` to the new commit.
+3. Run `node test/coverage.mjs dist`, which should then find none missing.
+
+A rule that isn't in the model's cache is compiled when the page starts; for
+Chrome's that took about 0.1 s in a native test. VS Code's two are bigger, as one
+of them is merged into Caster's main grammar: with them, starting takes 14.8 s
+instead of 11.7 s in Node, and memory is 771 MB instead of 758 MB. Recognition
+takes as long as before.
 
 ### The model
 
@@ -424,7 +470,8 @@ the model from Hugging Face. Pages has a soft limit of 100 GB a month, about
 29,000 first visits; return visits cost little, since the browser keeps the
 files and checks them with the server, and the model is in Cache Storage. Git
 Bash is another 11.3 MB for those who try it, so about 8,800 of them would reach
-the limit alone. If that's ever close, its state could move to Hugging Face.
+the limit alone. If that's ever close, its state could move to Hugging Face. VS
+Code is another 7.6 MB for those who try it.
 
 Some of the published files differ from a local build. KAG's library records
 the directory it was built in, in Kaldi's assertions, and the runner's is a
@@ -503,7 +550,7 @@ page in headless Chromium (`test/test-browser.mjs`), which also checks that a
 reload takes the model from the cache. Each checks what Caster heard and the
 keys it pressed. The test runner, `test/run.mjs`, also prints timings and
 Caster's messages to stderr; `DICTATION` chooses the graph (a θ, or `full` for
-the model's own), and `APP=chrome` or `APP=gitbash` puts that application in front:
+the model's own), and `APP=chrome`, `APP=gitbash` or `APP=vscode` puts that application in front:
 
 ```bash
 node test/run.mjs dist kaldi test/wav/sauce.wav
@@ -527,7 +574,7 @@ Python for Piper, and makes its audio in `work/dictation-test`.
 | Path | What it is |
 |---|---|
 | `app/` | The page, its worker and its AudioWorklet |
-| `app/apps/` | The imitation applications |
+| `app/apps/` | The imitation applications, and VS Code |
 | `vm/` | Builds the machine that the imitation Git Bash runs in |
 | `APPS.md` | Which applications there are, and which of their commands work |
 | `caster_web.py` | Starts Caster under Pyodide, supplying what a browser lacks, and listens |
@@ -554,7 +601,7 @@ that includes it must offer its source, as this repository does. Caster's own
 code is LGPL-3.0, Dragonfly LGPL-3.0+, Kaldi Apache-2.0, and the model is
 AGPL-3.0 (see its `LICENSE.txt`).
 
-v86 is BSD-2-Clause and xterm.js MIT; the page has their licences beside them.
+v86 is BSD-2-Clause, and xterm.js and vscode-web MIT; the page has their licences beside them.
 v86's machine starts with SeaBIOS (LGPL-3.0) and its VGA BIOS, whose source is at
 <https://www.seabios.org/>. The Linux kernel, git and busybox in it are GPL-2.0,
 and bash, grep and readline GPL-3.0. They're Alpine Linux's builds, unchanged,

@@ -34,7 +34,8 @@ export class DeskWriter {
 	}
 
 	ack(seq) {
-		Atomics.store(this.header, ACK, seq);
+		// One that took long may be dealt with after a later one.
+		Atomics.store(this.header, ACK, Math.max(seq, Atomics.load(this.header, ACK)));
 		Atomics.notify(this.header, ACK);
 	}
 }

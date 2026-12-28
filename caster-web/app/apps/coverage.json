@@ -754,5 +754,1114 @@
 				"type  > FILENAME"
 			]
 		}
+	],
+	"vscode": [
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "[show] terminal",
+			"reason": "Its terminal has no shell here."
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "scroll up [<n>]",
+			"say": "scroll up two",
+			"keys": [
+				"key ctrl+Up",
+				"key ctrl+Up"
+			]
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "scroll down [<n>]",
+			"say": "scroll down three",
+			"keys": [
+				"key ctrl+Down",
+				"key ctrl+Down",
+				"key ctrl+Down"
+			]
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "scroll page up [<n>]",
+			"say": "scroll page up",
+			"keys": [
+				"key alt+Prior"
+			]
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "scroll page down [<n>]",
+			"say": "scroll page down",
+			"keys": [
+				"key alt+Next"
+			]
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "comment [line]",
+			"say": "comment line",
+			"keys": [
+				"key ctrl+/"
+			]
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "block comment",
+			"say": "block comment",
+			"keys": [
+				"key shift+alt+a"
+			]
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "cursor above [<n>]",
+			"say": "cursor above two",
+			"keys": [
+				"key ctrl+alt+Up",
+				"key ctrl+alt+Up"
+			]
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "cursor below [<n>]",
+			"say": "cursor below two",
+			"keys": [
+				"key ctrl+alt+Down",
+				"key ctrl+alt+Down"
+			]
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "remove cursor",
+			"say": "remove cursor",
+			"keys": [
+				"key ctrl+shift+alt+Down"
+			],
+			"note": "Leaves two cursors, however many there were."
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "tall cursor up",
+			"say": "tall cursor up",
+			"keys": [
+				"key ctrl+shift+alt+Prior"
+			]
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "tall cursor down",
+			"say": "tall cursor down",
+			"keys": [
+				"key ctrl+shift+alt+Next"
+			]
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "expand  [<n>]",
+			"say": "expand two",
+			"keys": [
+				"key shift+alt+Right",
+				"key shift+alt+Right"
+			]
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "shrink  [<n>]",
+			"say": "shrink",
+			"keys": [
+				"key shift+alt+Left"
+			]
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "select [in] brackets [<n>]",
+			"reason": "Needs a bracket selection extension."
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "all current selection",
+			"reason": "Caster presses ctrl+l, which now selects the line instead."
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "all current word",
+			"say": "all current word",
+			"keys": [
+				"key ctrl+F2"
+			]
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "select next [<n>]",
+			"say": "select next",
+			"keys": [
+				"key ctrl+F3"
+			]
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "go to next [<n>]",
+			"reason": "Caster takes it as “go to [tab] <text>”, and looks for a file with that name."
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "select prior [<n>]",
+			"say": "select prior",
+			"keys": [
+				"key ctrl+shift+F3"
+			]
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "go to prior [<n>]",
+			"reason": "Caster takes it as “go to [tab] <text>”, and looks for a file with that name."
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "cursor all",
+			"say": "cursor all",
+			"keys": [
+				"key ctrl+shift+l"
+			]
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "next cursor [<n>]",
+			"say": "next cursor two",
+			"keys": [
+				"key ctrl+d",
+				"key ctrl+d"
+			]
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "skip next cursor [<n>]",
+			"say": "skip next cursor",
+			"keys": [
+				"key ctrl+k",
+				"key ctrl+d"
+			]
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "indent [<n>]",
+			"say": "indent",
+			"keys": [
+				"key ctrl+]"
+			]
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "(unindent|out dent) [<n>]",
+			"say": "out dent",
+			"keys": [
+				"key ctrl+["
+			]
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "hard delete [<n>]",
+			"say": "hard delete",
+			"keys": [
+				"key shift+Delete"
+			]
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "copy line up [<n>]",
+			"say": "copy line up",
+			"keys": [
+				"key shift+alt+Up"
+			]
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "copy line down [<n>]",
+			"say": "copy line down",
+			"keys": [
+				"key shift+alt+Down"
+			]
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "switch line down [<n>]",
+			"say": "switch line down two",
+			"keys": [
+				"key alt+Down",
+				"key alt+Down"
+			]
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "switch line up [<n>]",
+			"say": "switch line up two",
+			"keys": [
+				"key alt+Up",
+				"key alt+Up"
+			]
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "match bracket",
+			"say": "match bracket",
+			"keys": [
+				"key ctrl+shift+\\"
+			]
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "select between <between_parables> [<n>]",
+			"reason": "Needs the “Quick and Simple Text Selection” extension."
+		},
+		{
+			"rule": "VSCodeCcrRule",
+			"spec": "select around <around_parables> [<n>]",
+			"reason": "Needs the “Quick and Simple Text Selection” extension."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "[(go to | jump | jump to)] line <n>",
+			"say": "line six",
+			"keys": [
+				"key ctrl+g",
+				"type 6",
+				"key Return"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "<action> [line] <ln1> [by <ln2>]",
+			"say": "cut line five by six",
+			"keys": [
+				"key ctrl+g",
+				"type 5",
+				"key Return",
+				"key shift+Down",
+				"key shift+Down",
+				"key ctrl+x"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "go back [<n>]",
+			"say": "go back",
+			"keys": [
+				"key alt+Left"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "go forward [<n>]",
+			"say": "go forward",
+			"keys": [
+				"key alt+Right"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "[toggle] full screen",
+			"say": "toggle full screen",
+			"keys": [
+				"key F11"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "toggle orientation",
+			"say": "toggle orientation",
+			"keys": [
+				"key shift+alt+0"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "zoom in [<n>]",
+			"reason": "In a browser, VS Code leaves zooming to the browser."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "zoom out [<n>]",
+			"reason": "In a browser, VS Code leaves zooming to the browser."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "sidebar",
+			"say": "sidebar",
+			"keys": [
+				"key ctrl+b"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "explorer",
+			"say": "explorer",
+			"keys": [
+				"key ctrl+shift+e"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "source control",
+			"say": "source control",
+			"keys": [
+				"key ctrl+shift+g"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "keyboard shortcuts",
+			"say": "keyboard shortcuts",
+			"keys": [
+				"key ctrl+k",
+				"key ctrl+s"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "key mappings",
+			"say": "key mappings",
+			"keys": [
+				"key ctrl+k",
+				"key ctrl+s",
+				"key ctrl+s"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "settings",
+			"say": "settings",
+			"keys": [
+				"key alt+f",
+				"type ps",
+				"key Return"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "snippets",
+			"reason": "Caster goes through the File menu, whose letters have changed: it opens the settings."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "extensions",
+			"say": "extensions",
+			"keys": [
+				"key ctrl+shift+x"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "search details",
+			"say": "search details",
+			"keys": [
+				"key ctrl+shift+j"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "output panel",
+			"say": "output panel",
+			"keys": [
+				"key ctrl+shift+u"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "markdown preview",
+			"reason": "Its tab opens, but stays empty: VS Code only shows previews from a web address of their own."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "markdown preview side",
+			"reason": "Its tab opens, but stays empty: VS Code only shows previews from a web address of their own."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "Zen mode",
+			"say": "Zen mode",
+			"keys": [
+				"key ctrl+k",
+				"type z"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "copy path",
+			"say": "copy path",
+			"keys": [
+				"key ctrl+k",
+				"type p"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "[open] command palette [<text>]",
+			"say": "command palette join lines",
+			"keys": [
+				"key ctrl+shift+p",
+				"type join lines"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "(open file | go to [tab]) [<text>]",
+			"say": "open file shout",
+			"keys": [
+				"key ctrl+p",
+				"type shout"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "open project [<text>]",
+			"say": "open project hello",
+			"keys": [
+				"key ctrl+r",
+				"type hello"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "open dialogue",
+			"say": "open dialogue",
+			"keys": [
+				"key ctrl+o"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "open folder",
+			"reason": "There's only the one project here."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "Save and close",
+			"say": "Save and close",
+			"keys": [
+				"key ctrl+s",
+				"key ctrl+w"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "new file",
+			"say": "new file",
+			"keys": [
+				"key ctrl+n"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "new window",
+			"reason": "VS Code has no window of its own here."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "close window",
+			"reason": "VS Code has no window of its own here."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "close workspace",
+			"reason": "There's only the one project here."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "close editor",
+			"say": "close editor",
+			"keys": [
+				"key ctrl+w"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "save as",
+			"say": "save as",
+			"keys": [
+				"key ctrl+shift+s"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "save all",
+			"say": "save all",
+			"keys": [
+				"key ctrl+k",
+				"type s"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "next tab [<n>]",
+			"say": "next tab two",
+			"keys": [
+				"key ctrl+Next",
+				"key ctrl+Next"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "previous tab [<n>]",
+			"say": "previous tab two",
+			"keys": [
+				"key ctrl+Prior",
+				"key ctrl+Prior"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "close tab [<n>]",
+			"say": "close tab two",
+			"keys": [
+				"key ctrl+w",
+				"key ctrl+w"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "(recent | R) tab [<n>]",
+			"say": "recent tab",
+			"keys": [
+				"key ctrl+Tab"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "reopen tab [<n>]",
+			"say": "reopen tab two",
+			"keys": [
+				"key ctrl+shift+t",
+				"key ctrl+shift+t"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "Exit preview",
+			"say": "Exit preview",
+			"keys": [
+				"type  ",
+				"key ctrl+z"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "keep [preview] open",
+			"say": "keep preview open",
+			"keys": [
+				"key ctrl+k",
+				"key Return"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "windows explorer here",
+			"reason": "VS Code has no window of its own here."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "show active file in new window",
+			"reason": "VS Code has no window of its own here."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "(search | find)",
+			"say": "search",
+			"keys": [
+				"key ctrl+f"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "replace",
+			"say": "replace",
+			"keys": [
+				"key ctrl+h"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "find in files",
+			"say": "find in files",
+			"keys": [
+				"key ctrl+shift+f"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "replace in files",
+			"say": "replace in files",
+			"keys": [
+				"key ctrl+shift+h"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "next find",
+			"say": "next find",
+			"keys": [
+				"key F3"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "(prior | previous) find",
+			"say": "prior find",
+			"keys": [
+				"key shift+F3"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "select all occurrences",
+			"say": "select all occurrences",
+			"keys": [
+				"key alt+Return"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "toggle case sensitive",
+			"say": "toggle case sensitive",
+			"keys": [
+				"key alt+c"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "toggle regex",
+			"say": "toggle regex",
+			"keys": [
+				"key alt+r"
+			],
+			"unsayable": true
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "toggle whole word",
+			"say": "toggle whole word",
+			"keys": [
+				"key alt+w"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "(find | jump [to]) next <text>",
+			"say": "find next names",
+			"keys": [
+				"key ctrl+f",
+				"type names",
+				"key Escape"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "(find | jump [to]) previous <text>",
+			"reason": "Caster finds the next one instead: an error in it leaves out the shift+Return that would go back."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "show all symbols",
+			"say": "show all symbols",
+			"keys": [
+				"key ctrl+t"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "go to symbol",
+			"say": "go to symbol",
+			"keys": [
+				"key ctrl+shift+o"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "close folder",
+			"reason": "There's only the one project here."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "split editor",
+			"say": "split editor",
+			"keys": [
+				"key ctrl+\\"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "next pane",
+			"say": "next pane",
+			"keys": [
+				"key ctrl+k",
+				"key ctrl+Right"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "(prior | previous | un) pane",
+			"say": "prior pane",
+			"keys": [
+				"key ctrl+k",
+				"key ctrl+Left"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "move tab left",
+			"say": "move tab left",
+			"keys": [
+				"key ctrl+alt+Left"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "move tab right",
+			"say": "move tab right",
+			"keys": [
+				"key ctrl+alt+Right"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "shift group left",
+			"say": "shift group left",
+			"keys": [
+				"key ctrl+k",
+				"key Left"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "shift group right",
+			"say": "shift group right",
+			"keys": [
+				"key ctrl+k",
+				"key Right"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "<nth> tab",
+			"reason": "Caster presses ctrl and a number, which goes to that pane, not that tab."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "go to definition",
+			"say": "go to definition",
+			"keys": [
+				"key F12"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "go to required definition",
+			"reason": "Its keys go on before VS Code has found the definition, which takes it a moment."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "peak definition",
+			"say": "peak definition",
+			"keys": [
+				"key alt+F12"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "trigger parameter hints",
+			"say": "trigger parameter hints",
+			"keys": [
+				"key ctrl+shift+ "
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "format (that | selection)",
+			"say": "format that",
+			"keys": [
+				"key ctrl+k",
+				"key ctrl+f"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "format (doc | document)",
+			"say": "format doc",
+			"keys": [
+				"key shift+alt+f"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "(definition to side | side def)",
+			"say": "definition to side",
+			"keys": [
+				"key ctrl+k",
+				"key F12"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "show references",
+			"say": "show references",
+			"keys": [
+				"key shift+F12"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "rename symbol",
+			"say": "rename symbol",
+			"keys": [
+				"key F2"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "(trim white)",
+			"say": "trim white",
+			"keys": [
+				"key ctrl+k",
+				"key ctrl+x"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "change file language",
+			"say": "change file language",
+			"keys": [
+				"key ctrl+k",
+				"type m"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "debug",
+			"say": "debug",
+			"keys": [
+				"key ctrl+shift+d"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "[toggle] breakpoint",
+			"say": "toggle breakpoint",
+			"keys": [
+				"key F9"
+			],
+			"unsayable": true
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "step over [<n>]",
+			"reason": "There's no debugger here."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "step into",
+			"reason": "There's no debugger here."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "step out [of]",
+			"reason": "There's no debugger here."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "resume",
+			"reason": "There's no debugger here."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "stopper",
+			"reason": "There's no debugger here."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "continue",
+			"reason": "There's no debugger here."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "(show hover|mouse hover|hover mouse)",
+			"say": "show hover",
+			"keys": [
+				"key ctrl+k",
+				"key ctrl+i"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "[show] problems [panel]",
+			"say": "show problems panel",
+			"keys": [
+				"key ctrl+shift+m"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "next error",
+			"say": "next error",
+			"keys": [
+				"key F8"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "(prior | previous) error",
+			"say": "prior error",
+			"keys": [
+				"key shift+F8"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "toggle tab moves focus",
+			"say": "toggle tab moves focus",
+			"keys": [
+				"key ctrl+m"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "new terminal",
+			"reason": "Its terminal has no shell here."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "terminal scroll up",
+			"reason": "Its terminal has no shell here."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "terminal scroll down",
+			"reason": "Its terminal has no shell here."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "terminal page up",
+			"reason": "Its terminal has no shell here."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "terminal page down",
+			"reason": "Its terminal has no shell here."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "altar kick",
+			"reason": "Clicks with the mouse, which the page doesn't have yet."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "(fold | collapse) region",
+			"say": "fold region",
+			"keys": [
+				"key ctrl+shift+["
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "(unfold | uncollapse) region",
+			"say": "unfold region",
+			"keys": [
+				"key ctrl+shift+]"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "(fold | collapse) [all] subregions",
+			"say": "fold all subregions",
+			"keys": [
+				"key ctrl+k",
+				"key ctrl+["
+			],
+			"unsayable": true
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "(unfold | uncollapse) [all] subregions",
+			"say": "unfold all subregions",
+			"keys": [
+				"key ctrl+k",
+				"key ctrl+]"
+			],
+			"unsayable": true
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "(fold | collapse) [all] regions",
+			"say": "fold all regions",
+			"keys": [
+				"key ctrl+k",
+				"key ctrl+0"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "(unfold | uncollapse) [all] regions",
+			"say": "unfold all regions",
+			"keys": [
+				"key ctrl+k",
+				"key ctrl+j"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "toggle word wrap",
+			"say": "toggle word wrap",
+			"keys": [
+				"key alt+z"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "run this line",
+			"reason": "VS Code has no such shortcut unless you add one."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "join line",
+			"say": "join line",
+			"keys": [
+				"key F1",
+				"type join lines",
+				"key Return"
+			]
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "toggle blame",
+			"reason": "Needs the GitLens extension."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "lens commit details",
+			"reason": "Needs the GitLens extension."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "lens file history",
+			"reason": "Needs the GitLens extension."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "lens repo status",
+			"reason": "Needs the GitLens extension."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "toggle git lens",
+			"reason": "Needs the GitLens extension."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "mark (prev | prior | previous)",
+			"reason": "Needs a bookmarks extension."
+		},
+		{
+			"rule": "VSCodeNonCcrRule",
+			"spec": "mark next",
+			"reason": "Needs a bookmarks extension."
+		}
 	]
 }

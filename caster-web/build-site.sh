@@ -14,6 +14,7 @@
 #   v86/, xterm/                              the PC emulator and terminal that the
 #                                            imitation Git Bash uses
 #   vm/                                      its machine (dist/vm)
+#   vscode/                                  VS Code (npm's vscode-web)
 #   python.tar                               Caster, Dragonfly, KAG and caster_web.py
 #                                            (dist/python)
 #   site.json                                what the worker downloads, with sizes
@@ -59,6 +60,8 @@ rm -rf "$SITE"
 mkdir -p "$SITE/wheels"
 cp -r "$HERE"/app/* "$SITE/"
 cp "$HERE/node_modules/coi-serviceworker/coi-serviceworker.js" "$SITE/"
+cp -r "$HERE/node_modules/vscode-web/dist" "$SITE/vscode"
+cp "$HERE/node_modules/vscode-web/LICENSE" "$SITE/vscode/"
 mkdir "$SITE/v86" "$SITE/xterm" "$SITE/vm"
 cp "$HERE"/node_modules/v86/build/libv86.mjs "$HERE"/node_modules/v86/build/v86.wasm \
 	"$HERE"/node_modules/v86/LICENSE "$SITE/v86/"

@@ -1,4 +1,5 @@
 [
 	{ "id": "chrome", "name": "Chrome", "rules": ["ChromeRule"], "executable": "chrome.exe" },
-	{ "id": "gitbash", "name": "Git Bash", "rules": ["GitBashRule"], "executable": "C:\\Program Files\\Git\\usr\\bin\\mintty.exe" }
+	{ "id": "gitbash", "name": "Git Bash", "rules": ["GitBashRule"], "executable": "C:\\Program Files\\Git\\usr\\bin\\mintty.exe" },
+	{ "id": "vscode", "name": "VS Code", "label": "VS Code (open-source build)", "rules": ["VSCodeCcrRule", "VSCodeNonCcrRule"], "executable": "C:\\Program Files\\Microsoft VS Code\\Code.exe" }
 ]

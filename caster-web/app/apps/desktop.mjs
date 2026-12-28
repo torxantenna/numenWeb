@@ -8,12 +8,16 @@
 //                  if it has no window open
 //   press(chord)   presses a key: { key, text, mods }, as caster_web.key_chords
 //                  makes them. Returns whether it did anything.
+//   pressAllKeys(chords)
+//                  instead of press, if there is one: presses several, and may
+//                  return a promise for when that's done
 //
 // and gets the desktop, for its clipboard (a string).
 import { Chrome } from "./chrome/model.mjs";
 import { GitBash } from "./gitbash/model.mjs";
+import { VSCode } from "./vscode/model.mjs";
 
-const MODELS = { chrome: Chrome, gitbash: GitBash };
+const MODELS = { chrome: Chrome, gitbash: GitBash, vscode: VSCode };
 
 export class Desktop {
 	// apps: apps.json's contents
@@ -38,7 +42,10 @@ export class Desktop {
 		return title === null ? { executable: "", title: "" } : { executable: this.app.executable, title };
 	}
 
+	// May return a promise, for when they've been pressed.
 	press(chords) {
-		for (const chord of chords) this.app?.model.press(chord);
+		const model = this.app?.model;
+		if (model?.pressAllKeys) return model.pressAllKeys(chords);
+		for (const chord of chords) model?.press(chord);
 	}
 }

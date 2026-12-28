@@ -1,1 +1,18 @@
-["prev", "caret", "init", "untracked"]
+{
+	"chrome": [
+		"caret",
+		"prev"
+	],
+	"gitbash": [
+		"init",
+		"untracked"
+	],
+	"vscode": [
+		"breakpoint",
+		"prev",
+		"regex",
+		"subregions",
+		"uncollapse",
+		"unindent"
+	]
+}

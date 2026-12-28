@@ -10,6 +10,7 @@ Pages): the worker reads the microphone from a SharedArrayBuffer. -->
 <link rel="stylesheet" href="apps/chrome/style.css">
 <link rel="stylesheet" href="xterm/xterm.css">
 <link rel="stylesheet" href="apps/gitbash/style.css">
+<link rel="stylesheet" href="apps/vscode/style.css">
 <style>
 	:root {
 		color-scheme: light dark;
@@ -84,7 +85,7 @@ Pages): the worker reads the microphone from a SharedArrayBuffer. -->
 	<a href="https://github.com/daanzu/kaldi-active-grammar">kaldi-active-grammar</a> and its
 	English model, entirely in your browser, compiled to WebAssembly, so your audio never leaves
 	your computer. Instead of pressing keys in your own programs, it shows you what Caster would
-	press, and presses it in an imitation of one.</p>
+	press, and presses it in an application on the page.</p>
 
 		<section class="panel" aria-labelledby="listen-heading">
 			<h2 id="listen-heading">Listen</h2>
@@ -169,8 +170,11 @@ Pages): the worker reads the microphone from a SharedArrayBuffer. -->
 		ones, compiled from the same language model with fewer word sequences: dictation makes
 		somewhat more mistakes than in Caster itself.</p>
 		<p>Caster has rules for particular applications, which are active only while that application
-		is in front. The applications here are imitations: they load no real web pages, and aren't
-		made or endorsed by the makers of the real ones. Behind Git Bash's window are the real bash
+		is in front. Chrome and Git Bash here are imitations: Chrome loads no real web pages. VS Code
+		is its real <a href="https://github.com/microsoft/vscode">open-source code</a> (version 1.91,
+		<a href="vscode/LICENSE">MIT licence</a>), built for browsers as
+		<a href="https://www.npmjs.com/package/vscode-web">vscode-web</a>, not Microsoft's product.
+		None is made or endorsed by the makers of the real ones. Behind Git Bash's window are the real bash
 		and git, on Linux, in a virtual machine that <a href="https://github.com/copy/v86">v86</a>
 		runs in the page. It has no network, and forgets everything when the page is closed. Its programs are
 		<a href="vm/packages.txt">Alpine Linux's</a>, whose
@@ -185,6 +189,7 @@ import { Desktop } from "./apps/desktop.mjs";
 import { DESK_BYTES, DeskWriter } from "./apps/desk.mjs";
 import { ChromeView } from "./apps/chrome/view.mjs";
 import { GitBashView } from "./apps/gitbash/view.mjs";
+import { VSCodeView } from "./apps/vscode/view.mjs";
 
 const $ = (id) => document.getElementById(id);
 const setStatus = (text) => { $("status").textContent = text; };
@@ -220,7 +225,7 @@ const audioBuffer = typeof SharedArrayBuffer === "function" ? new SharedArrayBuf
 const worker = new Worker("worker.mjs", { type: "module" });
 
 // The imitation applications, and what the worker sees of them.
-const VIEWS = { chrome: ChromeView, gitbash: GitBashView };
+const VIEWS = { chrome: ChromeView, gitbash: GitBashView, vscode: VSCodeView };
 const [apps, coverage] = await Promise.all(
 	["apps/apps.json", "apps/coverage.json"].map(async (url) => (await fetch(url)).json()));
 const desktop = new Desktop(apps);
@@ -269,7 +274,7 @@ function appCommands(id) {
 	const list = elem("details", "", elem("summary", "", `Shows its keys only (${others.length})`),
 		elem("table", "", ...others.map((c) => elem("tr", "", elem("td", "", c.spec), elem("td", "", c.reason)))));
 	return [
-		elem("p", "lede", `${works.length} of Caster's ${commands.length} commands for ${desktop.apps.get(id).name} work in the imitation. ` +
+		elem("p", "lede", `${works.length} of Caster's ${commands.length} commands for ${desktop.apps.get(id).name} work here. ` +
 			"Numbers can be left out or changed."),
 		elem("div", "commands", table),
 		list,
@@ -283,7 +288,7 @@ for (const [id, { name, model }] of desktop.apps) {
 	$("apps").append(root);
 	views.set(id, { root, view: new VIEWS[id](root, model, updateDesk, site) });
 }
-for (const [id, label] of [...apps.map((app) => [app.id, `${app.name} (imitation)`]), [null, "Keys only"]]) {
+for (const [id, label] of [...apps.map((app) => [app.id, app.label ?? `${app.name} (imitation)`]), [null, "Keys only"]]) {
 	const button = elem("button", "", label);
 	button.dataset.app = id ?? "";
 	button.onclick = () => focusApp(id);
@@ -324,6 +329,18 @@ function onKeys(keys) {
 	}
 }
 
+async function pressKeys({ chords, seq }) {
+	const app = desktop.focused;
+	// Acknowledged whatever happens, since Caster waits for it.
+	try {
+		await desktop.press(chords);
+		if (app) views.get(app).view.render();
+	} finally {
+		updateDesk();
+		desk.ack(seq);
+	}
+}
+
 worker.onmessage = (e) => {
 	const m = e.data;
 	switch (m.type) {
@@ -354,15 +371,8 @@ worker.onmessage = (e) => {
 		onHeard(m.words);
 		break;
 	case "keys":
-		// Acknowledged whatever happens, since Caster waits for it.
-		try {
-			desktop.press(m.chords);
-			if (desktop.focused) views.get(desktop.focused).view.render();
-		} finally {
-			updateDesk();
-			desk.ack(m.seq);
-		}
 		onKeys(m.keys);
+		pressKeys(m);
 		break;
 	case "clipboard":
 		desktop.clipboard = m.text;

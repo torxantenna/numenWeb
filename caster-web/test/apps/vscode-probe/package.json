@@ -1,0 +1,10 @@
+{
+	"name": "probe",
+	"publisher": "caster-web",
+	"version": "1.0.0",
+	"description": "Lets the tests see what VS Code has open",
+	"engines": { "vscode": "^1.91.0" },
+	"browser": "./main.js",
+	"activationEvents": ["*"],
+	"capabilities": { "virtualWorkspaces": true, "untrustedWorkspaces": { "supported": true } }
+}

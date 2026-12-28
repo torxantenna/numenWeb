@@ -1,0 +1,15 @@
+{
+	"name": "files",
+	"publisher": "caster-web",
+	"version": "1.0.0",
+	"description": "The sample project in caster-web's VS Code, kept in memory",
+	"engines": { "vscode": "^1.91.0" },
+	"browser": "./main.js",
+	"activationEvents": ["*", "onFileSystem:memfs", "onSearch:memfs"],
+	"enabledApiProposals": ["fileSearchProvider", "textSearchProvider"],
+	"capabilities": { "virtualWorkspaces": true, "untrustedWorkspaces": { "supported": true } },
+	"contributes": {
+		"breakpoints": [{ "language": "javascript" }],
+		"debuggers": [{ "type": "none", "label": "No debugger (this is a demonstration)" }]
+	}
+}

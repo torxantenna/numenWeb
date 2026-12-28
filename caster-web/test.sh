@@ -3,7 +3,7 @@
 #
 # 1. Caster with Dragonfly's text engine, which parses typed phrases as if they
 #    had been spoken.
-#    Then the same with the imitations of Chrome and Git Bash in front, whose
+#    Then the same with the imitations of Chrome and Git Bash, or VS Code, in front, whose
 #    commands are only active there, and test/coverage.mjs, which checks what each command
 #    does in the imitation applications, and that APPS.md is up to date.
 # 2. Caster with Dragonfly's Kaldi engine, recognizing test/wav/*.wav (the same
@@ -20,7 +20,7 @@
 #    16 kHz, and the timing varies, so the audio isn't quite the same as the
 #    files: of the borderline two ("arch brov char" and "dot tau com"), each is
 #    heard one way or the other from run to run. So this test leaves them out.
-#    Then with the imitation of Git Bash in front.
+#    Then with Git Bash in front, and with VS Code.
 #    Needs Playwright with Chromium.
 #
 # Each checks what Caster heard and the keys it pressed. The Kaldi engine's
@@ -70,6 +70,11 @@ keys: type git commit -m \"\" | key Left | type fixes #12  | key BackSpace
 heard: (nothing)
 keys: " "$(APP=gitbash node "$HERE/test/run.mjs" "$DIST" text "get bug fix commit twelve" "new tab" 2>/dev/null)"
 
+check "vs code" "heard: indent sauce dunce
+keys: key ctrl+] | key Up | key Down
+heard: line six
+keys: key ctrl+g | type 6 | key Return" "$(APP=vscode node "$HERE/test/run.mjs" "$DIST" text "indent sauce dunce" "line six" 2>/dev/null)"
+
 check coverage "" "$(node "$HERE/test/coverage.mjs" "$DIST" --check 2>&1 >/dev/null)"
 
 W="$HERE/test/wav"
@@ -112,6 +117,16 @@ heard: shock
 keys: key Return" "$(APP=gitbash node "$HERE/test/run.mjs" "$DIST" kaldi \
 	"$W/get-status.wav" "$W/get-bug-fix-commit-twelve.wav" "$W/shock.wav" 2>/dev/null)"
 
+check "kaldi, vs code" "heard: line six
+keys: key ctrl+g | type 6 | key Return
+heard: comment line
+keys: key ctrl+/
+heard: indent sauce dunce
+keys: key ctrl+] | key Up | key Down
+heard: split editor
+keys: key ctrl+\" "$(APP=vscode node "$HERE/test/run.mjs" "$DIST" kaldi \
+	"$W/line-six.wav" "$W/comment-line.wav" "$W/indent-sauce-dunce.wav" "$W/split-editor.wav" 2>/dev/null)"
+
 check listen "$KALDI_EXPECTED" "$(node "$HERE/test/run.mjs" "$DIST" listen \
 	"$W/numb-forty-two.wav" "$W/say-hello-world.wav" "$W/sauce.wav" \
 	"$W/arch-brov-char.wav" "$W/dot-tau-com.wav" "$W/lease-ross.wav" 2>/dev/null)"
@@ -139,4 +154,14 @@ keys: type git commit -m \"\" | key Left | type fixes #12  | key BackSpace
 heard: numb forty two
 keys: type 42" "$(APP=gitbash DICTATION=3e-7 node "$HERE/test/test-browser.mjs" "$DIST/site" "$DIST/hf" \
 		"$W/get-status.wav" "$W/shock.wav" "$W/get-bug-fix-commit-twelve.wav" "$W/numb-forty-two.wav" 2>/dev/null)"
+
+	check "browser, vs code" "heard: line six
+keys: key ctrl+g | type 6 | key Return
+heard: comment line
+keys: key ctrl+/
+heard: indent sauce dunce
+keys: key ctrl+] | key Up | key Down
+heard: split editor
+keys: key ctrl+\" "$(APP=vscode DICTATION=3e-7 node "$HERE/test/test-browser.mjs" "$DIST/site" "$DIST/hf" \
+		"$W/line-six.wav" "$W/comment-line.wav" "$W/indent-sauce-dunce.wav" "$W/split-editor.wav" 2>/dev/null)"
 fi

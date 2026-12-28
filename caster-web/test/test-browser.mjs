@@ -26,6 +26,10 @@
 // also types in its terminal, and starts it again, which mustn't download it
 // again.
 //
+// APP=vscode brings VS Code to the front first, and checks, if "line six" and
+// "comment line" are the first two files, that line 6 became a comment. It also
+// types in it, goes to another application and back, and starts it again.
+//
 // Otherwise it reloads the page and starts again, and checks that the page took the
 // model from Cache Storage instead of downloading it again.
 //
@@ -39,9 +43,9 @@
 // Playwright with Chromium.
 import { createRequire } from "node:module";
 import fs from "node:fs";
-import http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { serve } from "./server.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -80,38 +84,6 @@ function concatWavs(files) {
 	return file;
 }
 
-const types = {
-	".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json",
-	".wasm": "application/wasm", ".zip": "application/zip",
-};
-
-function serve(dir, hfDir) {
-	const server = http.createServer((req, res) => {
-		let name = decodeURIComponent(new URL(req.url, "http://x").pathname).replace(/^\/+/, "") || "index.html";
-		let root = dir;
-		if (name.startsWith("hf/")) {
-			root = hfDir;
-			name = name.slice(3);
-		}
-		const file = path.join(root, path.normalize(name));
-		if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
-			res.writeHead(404).end();
-			return;
-		}
-		res.writeHead(200, {
-			"Content-Type": types[path.extname(file)] || "application/octet-stream",
-			"Content-Length": fs.statSync(file).size,
-			"Cross-Origin-Opener-Policy": "same-origin",
-			"Cross-Origin-Embedder-Policy": "require-corp",
-			// After a redirect from another origin (Hugging Face), the page's
-			// request comes from an opaque origin.
-			"Access-Control-Allow-Origin": "*",
-		});
-		fs.createReadStream(file).pipe(res);
-	});
-	return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
-}
-
 // Whether the page is cross-origin isolated, waiting up to 30 s: published,
 // coi-serviceworker reloads the page once to become so.
 async function isolated(page) {
@@ -126,7 +98,7 @@ async function isolated(page) {
 	return false;
 }
 
-const server = remote ? null : await serve(site, hf);
+const server = remote ? null : await serve({ "": site, "hf/": hf });
 const url = remote ? siteArg : `http://127.0.0.1:${server.address().port}/`;
 const microphone = concatWavs(wavs);
 const browser = await chromium.launch({
@@ -174,9 +146,11 @@ try {
 		});
 	}
 	const errors = [];
-	page.on("pageerror", (err) => errors.push(String(err)));
+	// VS Code reports some of its own workings as errors, such as a search
+	// that's cancelled because another started.
+	page.on("pageerror", (err) => { if (String(err) !== "Object") errors.push(String(err)); });
 	page.on("console", (msg) => {
-		if (msg.type() === "error") errors.push(msg.text());
+		if (msg.type() === "error" && !msg.location().url.includes("/vscode/out/")) errors.push(msg.text());
 	});
 	await page.goto(url);
 	if (!(await isolated(page))) throw new Error("the page isn't cross-origin isolated");
@@ -194,6 +168,20 @@ try {
 		await page.click("#switcher [data-app=gitbash]");
 		await prompts(1);
 		console.error(`Git Bash was ready after ${((Date.now() - t) / 1000).toFixed(1)} s`);
+	}
+	const vsCode = process.env.APP === "vscode";
+	const editor = page.frameLocator(".vscode iframe");
+	const code = () => editor.locator(".editor-group-container .view-lines").first().innerText()
+		.then((text) => text.replaceAll("\u00a0", " "));
+	const editorReady = async () => {
+		await editor.locator(".view-line", { hasText: "Says hello" }).waitFor({ timeout: 60000 });
+		await page.waitForFunction(() => document.querySelector(".v-status").textContent === "");
+	};
+	if (vsCode) {
+		const t = Date.now();
+		await page.click("#switcher [data-app=vscode]");
+		await editorReady();
+		console.error(`VS Code was ready after ${((Date.now() - t) / 1000).toFixed(1)} s`);
 	}
 	const t0 = Date.now();
 	await page.click("#start");
@@ -224,6 +212,10 @@ try {
 		const text = await terminal.innerText();
 		if (!/On branch main/.test(text)) throw new Error(`git didn't answer; the terminal shows:\n${text}`);
 	}
+	if (vsCode) {
+		const text = await code();
+		if (!/\/\/ return shout/.test(text)) throw new Error(`line 6 isn't a comment:\n${text}`);
+	}
 	if (process.env.SCREENSHOT) await page.screenshot({ path: process.env.SCREENSHOT, fullPage: true });
 
 	if (newTabs) {
@@ -251,8 +243,24 @@ try {
 		if (errors.length) throw new Error("errors on the page:\n" + errors.join("\n"));
 	}
 
+	if (vsCode) {
+		await page.click("#stop");
+		await page.waitForTimeout(1500);
+		await editor.locator(".view-lines").first().click();
+		await page.keyboard.press("Control+Home");
+		await page.keyboard.type("// typed\n");
+		await page.click("#switcher [data-app=chrome]");
+		await page.click("#switcher [data-app=vscode]");
+		if (!/typed/.test(await code())) throw new Error("VS Code doesn't have what was typed in it");
+		await page.click(".v-bar button");
+		await editorReady();
+		if (/typed/.test(await code())) throw new Error("starting again kept what was typed");
+		console.error("typing, switching applications and starting again work");
+		if (errors.length) throw new Error("errors on the page:\n" + errors.join("\n"));
+	}
+
 	// Again, in the same browser: the model should come from Cache Storage.
-	if (!gitBash) {
+	if (!gitBash && !vsCode) {
 		const before = modelRequests;
 		await page.reload();
 		if (!(await isolated(page))) throw new Error("after a reload, the page isn't cross-origin isolated");
