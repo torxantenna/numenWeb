@@ -285,8 +285,8 @@ Not covered:
 | `[show] terminal` | Its terminal has no shell here. |
 | `select [in] brackets [<n>]` | Needs a bracket selection extension. |
 | `all current selection` | Caster presses ctrl+l, which now selects the line instead. |
-| `go to next [<n>]` | Caster takes it as “go to [tab] <text>”, and looks for a file with that name. |
-| `go to prior [<n>]` | Caster takes it as “go to [tab] <text>”, and looks for a file with that name. |
+| `go to next [<n>]` | Caster takes it as “go to” and a file's name, and looks for that file. |
+| `go to prior [<n>]` | Caster takes it as “go to” and a file's name, and looks for that file. |
 | `select between <between_parables> [<n>]` | Needs the “Quick and Simple Text Selection” extension. |
 | `select around <around_parables> [<n>]` | Needs the “Quick and Simple Text Selection” extension. |
 | `zoom in [<n>]` | In a browser, VS Code leaves zooming to the browser. |

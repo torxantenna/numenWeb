@@ -901,7 +901,7 @@
 		{
 			"rule": "VSCodeCcrRule",
 			"spec": "go to next [<n>]",
-			"reason": "Caster takes it as “go to [tab] <text>”, and looks for a file with that name."
+			"reason": "Caster takes it as “go to” and a file's name, and looks for that file."
 		},
 		{
 			"rule": "VSCodeCcrRule",
@@ -914,7 +914,7 @@
 		{
 			"rule": "VSCodeCcrRule",
 			"spec": "go to prior [<n>]",
-			"reason": "Caster takes it as “go to [tab] <text>”, and looks for a file with that name."
+			"reason": "Caster takes it as “go to” and a file's name, and looks for that file."
 		},
 		{
 			"rule": "VSCodeCcrRule",

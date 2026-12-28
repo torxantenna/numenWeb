@@ -443,7 +443,7 @@ const WINDOW = "VS Code has no window of its own here.";
 const ZOOM = "In a browser, VS Code leaves zooming to the browser.";
 const PREVIEW = "Its tab opens, but stays empty: VS Code only shows previews from a web address of their own.";
 const FOLDER = "There's only the one project here.";
-const NAVIGATE = "Caster takes it as “go to [tab] <text>”, and looks for a file with that name.";
+const NAVIGATE = "Caster takes it as “go to” and a file's name, and looks for that file.";
 
 // The commands with no check, and why.
 export const notCovered = {

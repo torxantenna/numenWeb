@@ -124,7 +124,7 @@ keys: key ctrl+/
 heard: indent sauce dunce
 keys: key ctrl+] | key Up | key Down
 heard: split editor
-keys: key ctrl+\" "$(APP=vscode node "$HERE/test/run.mjs" "$DIST" kaldi \
+keys: key ctrl+\\" "$(APP=vscode node "$HERE/test/run.mjs" "$DIST" kaldi \
 	"$W/line-six.wav" "$W/comment-line.wav" "$W/indent-sauce-dunce.wav" "$W/split-editor.wav" 2>/dev/null)"
 
 check listen "$KALDI_EXPECTED" "$(node "$HERE/test/run.mjs" "$DIST" listen \
@@ -162,6 +162,6 @@ keys: key ctrl+/
 heard: indent sauce dunce
 keys: key ctrl+] | key Up | key Down
 heard: split editor
-keys: key ctrl+\" "$(APP=vscode DICTATION=3e-7 node "$HERE/test/test-browser.mjs" "$DIST/site" "$DIST/hf" \
+keys: key ctrl+\\" "$(APP=vscode DICTATION=3e-7 node "$HERE/test/test-browser.mjs" "$DIST/site" "$DIST/hf" \
 		"$W/line-six.wav" "$W/comment-line.wav" "$W/indent-sauce-dunce.wav" "$W/split-editor.wav" 2>/dev/null)"
 fi
